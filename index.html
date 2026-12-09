@@ -159,7 +159,10 @@ function linkHome(){if(!N||!N.linkPort)return;const pc=S.get('linkPC',''),port=N
   if(pc&&port&&!N.getSecret('home')){const nb=`http://127.0.0.1:${port}/${pc}/`;if(homeBase!==nb){homeBase=nb;homeKey='account';checkHome()}}}
 function linkWatch(ms){clearInterval(linkTimer);linkPoll();linkTimer=setInterval(linkPoll,ms)}
 function accLine(){const s=$('#acs'),b=$('#acb'),box=$('#pcs');if(!s||!N||!N.linkStatus){if($('#acl'))['#acl','#acs','#acr'].forEach(q=>$(q).style.display='none');return}
-  const st=link.state;b.style.display='';
+  const crash=N.linkCrashed?N.linkCrashed():'';b.style.display='';
+  if(crash){s.innerHTML='上次登录时 Vega 闪退了，已经停止自动连接。把下面这段截图发给 Claude 就能修：<pre style="white-space:pre-wrap;font-size:11px;max-height:180px;overflow:auto;background:#0a1322;border-radius:8px;padding:8px;margin:8px 0 0">'+
+      crash.slice(0,900).replace(/[<&]/g,c=>c==='<'?'&lt;':'&amp;')+'</pre>';b.textContent='再试一次';$('#pcs').innerHTML='';return}
+  const st=link.state;
   if(st==='running'){s.textContent='已登录：'+(link.login||'')+'。用同一个账号登录的电脑会出现在下面。';b.textContent='退出登录'}
   else if(st==='login'){s.textContent='在浏览器里登录（谷歌、微软、苹果账号都可以），登好回到 Vega。';b.textContent='打开登录页'}
   else if(st==='starting'){s.textContent='正在连接…';b.style.display='none'}
@@ -169,11 +172,12 @@ function accLine(){const s=$('#acs'),b=$('#acb'),box=$('#pcs');if(!s||!N||!N.lin
   box.innerHTML=st==='running'?(pcs.length?'':'<small>还没有电脑：在电脑上的 Vega 设置里用同一个账号登录。</small>')+pcs.map(p=>
     `<label><input type="radio" name="pc" value="${p.name}" ${p.name===S.get('linkPC','')?'checked':''}>${pcName(p.name)} <em>${p.online?'在线':'离线'}</em></label>`).join(''):'';
   box.querySelectorAll('input').forEach(r=>r.onchange=()=>{S.set('linkPC',r.value);linkHome();checkHome()})}
-if(N&&N.linkStart){$('#acb').onclick=()=>{const st=link.state;
+if(N&&N.linkStart){$('#acb').onclick=()=>{if(N.linkCrashed&&N.linkCrashed()){N.linkClearCrash();S.set('linkOn',0)}const st=link.state;
     if(st==='running'){N.linkLogout();S.set('linkOn',0);homeBase='';homeKey='';setTimeout(linkPoll,800);checkHome();return}
     if(st==='login'&&link.auth){N.openUrl(link.auth);return}
     S.set('linkWant',1);const e=N.linkStart();if(e){link={state:'error',error:e,peers:[]};accLine();return}linkWatch(1500)};
-  if(S.get('linkOn',0)||S.get('linkWant',0)){N.linkStart();linkWatch(S.get('linkOn',0)?30000:1500)}}
+  S.set('linkWant',0);   // only a link that worked before comes back by itself, and never after a crash
+  if(S.get('linkOn',0)&&!(N.linkCrashed&&N.linkCrashed())){N.linkStart();linkWatch(30000)}}
 function add(cls,t){const d=document.createElement('div');d.className='m '+cls;d.textContent=t;log.appendChild(d);log.scrollTop=log.scrollHeight;return d}
 function hint(t){$('#hint').textContent=t}
 const OV=new URLSearchParams(location.search).has('overlay');      // the copy that comes up over other apps
@@ -260,7 +264,7 @@ const FOOD_TOOLS=[
  {name:'food_scroll',description:'把屏幕往下（down）或往上（up）翻一页，看更多菜或店。',input_schema:{type:'object',properties:{direction:{type:'string',enum:['down','up']}},required:['direction']}},
  {name:'food_back',description:'按返回键，回到上一页。',input_schema:{type:'object',properties:{}}},
  {name:'food_done',description:'选完了（或者做不下去了）：结束帮点，屏幕停在购物车。summary 写清楚加了什么、多少钱。',input_schema:{type:'object',properties:{summary:S1}}}];
-let foodOn=false;
+let foodOn=false;const foodHere=()=>!!(N&&N.foodAvailable&&N.foodAvailable());
 function foodTool(name,a){if(!N||!N.foodRead)return '这个版本还没有外卖助手。';
   if(name!=='food_start'&&N.foodStopped&&N.foodStopped()){foodOn=false;N.foodDone();return '他按了“停”：马上停下，别再操作，告诉他停在哪一步了。'}
   if(name==='food_start'){const st=N.foodReady();
@@ -345,7 +349,7 @@ function systemPrompt(){const now=new Date();
 - 沉稳可靠，偶尔带一点冷幽默；不奉承，不说空话。结论先说。
 他的话可能是语音识别出来的，会有同音错字，按读音和上下文理解本意。
 你在手机上能做的：聊天、回答问题、联网搜索、查天气、记住关于他的事、设提醒（${N?'到点手机会弹通知，Vega 关着也会响':'只有 Vega 开着时才会响'}）。
-${N&&N.foodRead?'帮他点外卖：用 food_start 打开外卖 App，再用 food_screen / food_tap / food_type / food_scroll / food_back 一步步操作（每步会返回新屏幕）。先说一句你去看看了；他没说清吃什么就按他记忆里的口味挑，或者先问一句。搜店、选菜、选规格、加进购物车，再打开购物车核对菜和总价，然后用 food_done 结束，告诉他加了什么、多少钱，让他自己去结算和付款。结算、下单、付款的按钮你点不了，也别去试；地址、优惠券、登录、验证码都交给他。中途少说话，做完再说。\n':''}${N?'你还能操作这台手机：设闹钟和倒计时、打开应用、打开拨号和短信界面（拨出和发送要他自己按）、地图导航、打开网页、分享文字、读剪贴板、开关手电筒、调媒体音量、查电量、往日历里加日程、给手机体检和优化（先体检，再打开三星设备维护、存储清理这些页面让他点）。他发来图片时你能看到。\n':'他发来图片时你能看到。\n'}电脑上的事（操作电脑、电脑里的文件、放歌、关机、电脑上的日程和截止日期）你自己做不了，用 ask_home_pc 交给家里电脑上的 Vega；连不上就直说。
+${foodHere()?'帮他点外卖：用 food_start 打开外卖 App，再用 food_screen / food_tap / food_type / food_scroll / food_back 一步步操作（每步会返回新屏幕）。先说一句你去看看了；他没说清吃什么就按他记忆里的口味挑，或者先问一句。搜店、选菜、选规格、加进购物车，再打开购物车核对菜和总价，然后用 food_done 结束，告诉他加了什么、多少钱，让他自己去结算和付款。结算、下单、付款的按钮你点不了，也别去试；地址、优惠券、登录、验证码都交给他。中途少说话，做完再说。\n':''}${N?'你还能操作这台手机：设闹钟和倒计时、打开应用、打开拨号和短信界面（拨出和发送要他自己按）、地图导航、打开网页、分享文字、读剪贴板、开关手电筒、调媒体音量、查电量、往日历里加日程、给手机体检和优化（先体检，再打开三星设备维护、存储清理这些页面让他点）。他发来图片时你能看到。\n':'他发来图片时你能看到。\n'}电脑上的事（操作电脑、电脑里的文件、放歌、关机、电脑上的日程和截止日期）你自己做不了，用 ask_home_pc 交给家里电脑上的 Vega；连不上就直说。
 做不到的事直说做不到，不要假装做了。实时信息只用工具查到的结果，不编数字。
 现在是 ${now.toLocaleString('zh-CN',{hour12:false,weekday:'long',year:'numeric',month:'long',day:'numeric',hour:'2-digit',minute:'2-digit'})}，他在 ${cfg.city||'Adelaide'}。
 你记得关于他的事：${memory.length?memory.map(m=>'\n- '+m).join(''):'（还没有）'}`}
@@ -353,7 +357,7 @@ let turnModel='claude-sonnet-5-5';
 async function callClaude(onText){
   const r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'content-type':'application/json','x-api-key':cfg.key,
     'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
-    body:JSON.stringify({model:turnModel,max_tokens:1500,stream:true,system:systemPrompt(),tools:[...TOOLS,...(N?PHONE_TOOLS:[]),...(N&&N.foodRead?FOOD_TOOLS:[]),...SERVER_TOOLS],messages:hist})});
+    body:JSON.stringify({model:turnModel,max_tokens:1500,stream:true,system:systemPrompt(),tools:[...TOOLS,...(N?PHONE_TOOLS:[]),...(foodHere()?FOOD_TOOLS:[]),...SERVER_TOOLS],messages:hist})});
   if(!r.ok){let msg='';try{msg=(await r.json()).error.message}catch(e){}
     throw new Error(r.status===401?'密钥不对，请到设置里检查。':r.status===429?'请求太多或额度用完了，稍后再试。':`Claude 没答上来（${r.status}）${msg?'：'+msg:''}`)}
   const rd=r.body.getReader(),dec=new TextDecoder();let buf='',blocks=[],stop='';const json={};
@@ -496,7 +500,7 @@ $('#test').onclick=async()=>{const k=$('#k').value.trim(),out=$('#testr');if(!k)
   try{const r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'content-type':'application/json','x-api-key':k,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
       body:JSON.stringify({model:MODELS.haiku,max_tokens:8,messages:[{role:'user',content:'只回复：在'}]})});
     out.textContent=r.ok?'密钥可用。':r.status===401?'密钥不对。':`没通过（${r.status}）。`}catch(e){out.textContent='连不上 Claude，检查网络。'}};
-function fdLine(){const s=$('#fds');if(!N||!N.foodReady){['#fdl','#fds','#fdr'].forEach(q=>$(q).style.display='none');return}
+function fdLine(){const s=$('#fds');if(!foodHere()){['#fdl','#fds','#fdr'].forEach(q=>$(q).style.display='none');return}
   const on=N.foodReady()==='on';s.textContent=on?'已打开：跟 Vega 说“帮我点个麦当劳”就行。它只能选菜、加购物车，付款永远是你自己点。':
     '打开后，Vega 能在外卖 App 里帮你搜、选菜、加购物车（付款你自己来）。在“无障碍 → 已安装的应用”里打开“Vega 外卖助手”；开关是灰的就先去 设置 → 应用 → Vega → 右上角三个点 → 允许受限制的设置。';
   $('#fdr').style.display=on?'none':''}
