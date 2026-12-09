@@ -10,6 +10,22 @@
  --spring:linear(0,0.031,0.108,0.212,0.328,0.444,0.555,0.655,0.742,0.815,0.875,0.923,0.959,0.986,1.005,1.017,1.024,1.028,1.028,1.027,1.025,1.022,1.018,1.015,1.012,1.009,1.007,1.005,1.003,1.002,1.001,1,1,0.999,1);--spring-t:.7s;
  --pop:linear(0,0.057,0.198,0.378,0.566,0.739,0.883,0.992,1.066,1.108,1.125,1.123,1.108,1.087,1.063,1.04,1.021,1.005,0.994,0.988,0.985,0.984,0.986,0.988,0.991,0.994,0.997,0.999,1,1.001,1.002,1.002,1.002,1.002,1);--pop-t:.65s}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+/* Morph (like the PPT's 平滑): the same thing in two states moves and resizes between them instead of vanishing and
+   reappearing - what he said flies from the caption into his bubble, "在想…" becomes Vega's answer, the 设置 button
+   opens out into the settings sheet and folds back into it */
+::view-transition-group(*){animation-duration:.6s;animation-timing-function:var(--spring)}
+::view-transition-old(root),::view-transition-new(root){animation-duration:.22s}
+::view-transition-old(*):not(::view-transition-old(root)){animation-duration:.18s}
+::view-transition-new(*):not(::view-transition-new(root)){animation-duration:.3s}
+html.vt #set,html.vt #set #sheet,html.vt #set.open #sheet{transition:none}html.vt #set #sheet{transform:none}
+/* a button opening into a page: the page grows out of the button (the button's own picture isn't stretched); closing,
+   the page shrinks back into it and the button reappears once it's there */
+::view-transition-old(sheet-open),::view-transition-old(logv-open){animation:none;opacity:0}
+::view-transition-image-pair(sheet-open),::view-transition-image-pair(logv-open),
+::view-transition-image-pair(sheet-close),::view-transition-image-pair(logv-close){overflow:hidden;border-radius:18px}
+::view-transition-old(sheet-close),::view-transition-old(logv-close){animation-duration:.45s}
+::view-transition-new(sheet-close),::view-transition-new(logv-close){animation-duration:.2s;animation-delay:.32s;animation-fill-mode:both}
+html.vt .m.morphed{animation:none}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{height:100%;margin:0;overscroll-behavior:none}
 body{background:radial-gradient(ellipse at 50% 0%,#1c2c44 0%,#0b1220 55%,#05070c 100%) fixed;color:var(--text);
@@ -20,7 +36,9 @@ header b{font-size:18px;font-weight:600;letter-spacing:2px}
 .ib{margin-left:auto;background:none;border:1px solid var(--line);color:var(--text);border-radius:18px;min-height:36px;padding:0 13px;font:inherit;font-size:14px}
 .ib+.ib{margin-left:8px}.ib.off{color:var(--dim)}
 #orbw{display:flex;justify-content:center;padding:0 0 2px}
-#orb{width:176px;height:176px;border-radius:50%;cursor:pointer;outline:none}
+#orb{width:176px;height:176px;border-radius:50%;cursor:pointer;outline:none;transition:width var(--spring-t) var(--spring),height var(--spring-t) var(--spring),transform var(--pop-t) var(--pop)}
+/* overview: the big ring; once you're talking it steps back to make room (detail), and comes forward while it listens */
+body.chat #orb{width:112px;height:112px}#orb.listen{transform:scale(1.08)}
 #orb canvas,#ovc canvas{width:100%;height:100%;display:block}
 /* called up over other apps ("Vega" / assistant key): the screen dims and the hologram comes up in the middle */
 body.ov{background:transparent}
@@ -36,7 +54,7 @@ body.ov #ov{display:block}
 #capu,#capv{max-width:86vw;text-align:center;text-shadow:0 1px 8px #000}
 #capu{color:#b9c9dc;font-size:15px;min-height:22px;margin-top:6px}
 #capv{color:#f2fbff;font-size:18px;line-height:1.5;margin-top:8px;max-height:30vh;overflow:hidden}
-#hint{text-align:center;color:var(--dim);font-size:13.5px;min-height:20px;margin-bottom:4px}
+#hint{text-align:center;color:var(--dim);font-size:13.5px;min-height:20px;margin-bottom:4px}#ht{display:inline-block}
 #log{flex:1;overflow-y:auto;padding:6px 14px 12px;display:flex;flex-direction:column;gap:10px}
 .m{max-width:86%;padding:10px 14px;border-radius:16px;white-space:pre-wrap;word-break:break-word;animation:msgIn var(--spring-t) var(--spring) both;transform-origin:0 100%}
 .m.me{transform-origin:100% 100%}.m.n{transform-origin:50% 100%}
@@ -82,7 +100,7 @@ body.ov #dl{display:none!important}
 <header><b>VEGA</b><span id="home"></span>
 <button class="ib off" id="conv" aria-label="连续对话" hidden>连续</button><button class="ib" id="mute" aria-label="开关声音" style="margin-left:8px">有声</button><button class="ib" id="gear" aria-label="设置">设置</button></header>
 <div id="orbw"><div id="orb" role="button" aria-label="点一下说话" tabindex="0"><canvas id="holo"></canvas></div></div>
-<div id="hint">点光环说话，或在下面打字</div>
+<div id="hint"><span id="ht">点光环说话，或在下面打字</span></div>
 <div id="log"></div>
 <div id="dl"></div>
 <div class="chips" id="chips"></div>
@@ -198,8 +216,18 @@ if(N&&N.linkStart){$('#acb').onclick=()=>{if(N.linkCrashed&&N.linkCrashed()){N.l
     S.set('linkWant',1);const e=N.linkStart();if(e){link={state:'error',error:e,peers:[]};accLine();return}linkWatch(1500)};
   S.set('linkWant',0);   // only a link that worked before comes back by itself, and never after a crash
   if(S.get('linkOn',0)&&!(N.linkCrashed&&N.linkCrashed())){N.linkStart();linkWatch(30000)}}
-function add(cls,t){const d=document.createElement('div');d.className='m '+cls;d.textContent=t;log.appendChild(d);log.scrollTop=log.scrollHeight;return d}
-function hint(t){$('#hint').textContent=t}
+function add(cls,t){const d=document.createElement('div');d.className='m '+cls;d.textContent=t;log.appendChild(d);log.scrollTop=log.scrollHeight;if(!document.body.classList.contains('chat'))chatMode();return d}
+function hint(t){$('#ht').textContent=t}
+const VT=!!document.startViewTransition&&!matchMedia('(prefers-reduced-motion: reduce)').matches;if(VT)document.documentElement.classList.add('vt');
+let morphing=null;
+// move `from` into whatever update() returns (the same name in both states), or just update() where it can't
+function morph(from,name,update){if(!VT||!from||!from.isConnected||document.hidden){const to=update();if(to&&to.classList)to.classList.add('morphed');return}
+  if(morphing)try{morphing.skipTransition()}catch(e){}
+  from.style.viewTransitionName=name;let to=null;
+  const vt=document.startViewTransition(()=>{from.style.viewTransitionName='';to=update();if(to&&to.style){to.style.viewTransitionName=name;to.classList.add('morphed')}});
+  morphing=vt;vt.finished.finally(()=>{if(to&&to.style)to.style.viewTransitionName='';if(morphing===vt)morphing=null})}
+function chatMode(){document.body.classList.toggle('chat',!OV&&log.children.length>0)}
+let fromEl=null;
 const OV=new URLSearchParams(location.search).has('overlay');      // the copy that comes up over other apps
 if(OV)document.body.classList.add('ov');
 if(N&&!OV&&(cfg.brain||'auto')!=='cloud'&&N.localPrepare)setTimeout(()=>N.localPrepare(),1500);
@@ -247,7 +275,9 @@ window.vegaNativeEvent=(name,text)=>{
   if(name==='speak_end'){if(--speaking<=0){speaking=0;if(!busy){bargeOff();orb('');if((conv||OV)&&!listening){if(!quietSince)quietSince=Date.now();setTimeout(()=>{if(!busy&&!speaking&&!listening)listen()},350)}}}}
   else if(name==='listen_start'){orb('listen');hint('在听…')}
   else if(name==='listen_partial'){hint(text);if(OV)$('#capu').textContent=text}
-  else if(name==='listen_final'){listening=false;orb('');hint('点光环说话，或在下面打字');if(text&&text.trim()){quietSince=0;ask(text.trim())}else if(!keepListening()&&OV)ovClose(300)}
+  else if(name==='listen_final'){listening=false;orb('');const said=(text||'').trim();
+    if(said){hint(said);quietSince=0;fromEl=$('#ht');ask(said);if(!busy)hint('点光环说话，或在下面打字')}   // his words stay in the caption to fly into his bubble
+    else{hint('点光环说话，或在下面打字');if(!keepListening()&&OV)ovClose(300)}}
   else if(name==='listen_error'){listening=false;orb('');hint('点光环说话，或在下面打字');if(!text&&keepListening())return;
     if(OV){if(text)$('#capv').textContent=text;ovClose(text?1800:250)}else if(text)add('n',text)}};
 // 连续对话: after an answer Vega keeps listening through silence for up to QUIET_MS, then lets go
@@ -423,10 +453,13 @@ async function ask(text){
   if(!cfg.key){if(OV){$('#capv').textContent='还没填 Claude API 密钥，打开 Vega 在设置里填一次。';ovClose(2500);return}
     add('n','还没填 Claude API 密钥：点右上角“设置”填一次。');openSet();return}
   busy=true;$('#send').disabled=true;hush();turnAbort=new AbortController();barged=false;const img=pendingImg;pendingImg=null;$('#pic').classList.remove('main');
-  add('me',(img?'［图片］':'')+text);orb('think');hint('在想…');
+  {const src=fromEl;fromEl=null;morph(src,'utter',()=>{if(src&&src.id==='box')src.value='';hint('在想…');return add('me',(img?'［图片］':'')+text)})}orb('think');
   if(cfg.model==='auto'){lastTier=pickTier(text,!!img);turnModel=MODELS[lastTier]}else turnModel=cfg.model;
   const mark=hist.length;hist.push({role:'user',content:img?[{type:'image',source:{type:'base64',media_type:'image/jpeg',data:img}},{type:'text',text}]:text});let bubble=null;const sp=new Splitter();
-  const onText=d=>{if(!bubble)bubble=add('v','');bubble.textContent+=d;log.scrollTop=log.scrollHeight;if(OV)$('#capv').textContent=bubble.textContent.slice(-160);sp.feed(d).forEach(say)};
+  let early='',growing=false;
+  const onText=d=>{sp.feed(d).forEach(say);
+    if(!bubble){early+=d;if(OV)$('#capv').textContent=early.slice(-160);if(!growing){growing=true;morph($('#ht'),'reply',()=>{hint('');bubble=add('v',early);return bubble})}return}
+    bubble.textContent+=d;log.scrollTop=log.scrollHeight;if(OV)$('#capv').textContent=bubble.textContent.slice(-160)};
   try{
     for(let step=0;step<(foodOn?60:8);step++){
       if(turnAbort.signal.aborted)throw new DOMException('打断','AbortError');
@@ -480,7 +513,7 @@ function localBase(){const now=new Date();const recent=hist.slice(-8).map(m=>{co
 ${LOCAL_TOOLS}
 不需要工具就直接回答。${recent?'\n最近的对话：\n'+recent:''}`}
 async function askLocal(text){
-  busy=true;$('#send').disabled=true;hush();pendingImg=null;$('#pic').classList.remove('main');
+  fromEl=null;busy=true;$('#send').disabled=true;hush();pendingImg=null;$('#pic').classList.remove('main');
   add('me',text);orb('think');hint('在想（手机本地）…');let reply='';
   try{const base=localBase();let out=(await localGen(base+'\n他：'+text+'\n你：')).trim();
     const m=out.match(/\{[\s\S]*\}/);let call=null;if(m){try{call=JSON.parse(m[0])}catch(e){}}
@@ -516,7 +549,7 @@ function listen(){
   rec.onend=()=>{rec=null;orb('');hint('点光环说话，或在下面打字');if(finalText.trim())ask(finalText.trim())};
   try{rec.start()}catch(e){rec=null}}
 $('#orb').onclick=listen;$('#orb').onkeydown=e=>{if(e.key==='Enter'||e.key===' ')listen()};
-function sendBox(){let t=$('#box').value.trim();if(!t&&pendingImg)t='看看这张图。';if(!t)return;$('#box').value='';ask(t)}
+function sendBox(){let t=$('#box').value.trim();if(!t&&pendingImg)t='看看这张图。';if(!t)return;fromEl=$('#box');if(busy)$('#box').value='';ask(t)}
 $('#pic').onclick=()=>$('#file').click();
 $('#file').onchange=e=>{const f=e.target.files&&e.target.files[0];e.target.value='';if(!f)return;const im=new Image(),url=URL.createObjectURL(f);
   im.onload=()=>{const k=Math.min(1,1280/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);
@@ -546,8 +579,8 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&$('#set')
 const logLine=(tag,msg)=>{try{if(N&&N.logLine)N.logLine(tag,String(msg||'').slice(0,800))}catch(e){}};
 window.addEventListener('error',e=>logLine('页面',(e.message||'')+' @'+(e.filename||'').split('/').pop()+':'+(e.lineno||'')));
 window.addEventListener('unhandledrejection',e=>logLine('页面',(e.reason&&(e.reason.stack||e.reason.message))||String(e.reason)));
-function logOpen(){$('#lgt').textContent=N&&N.logText?N.logText():'这里没有日志（网页版不记录）。';$('#logv').classList.add('open');const p=$('#lgt');p.scrollTop=p.scrollHeight}
-if(N&&N.logText){$('#lgb').onclick=logOpen;$('#lgx').onclick=()=>$('#logv').classList.remove('open');
+function logOpen(){$('#lgt').textContent=N&&N.logText?N.logText():'这里没有日志（网页版不记录）。';morph($('#lgb'),'logv-open',()=>{$('#logv').classList.add('open');return $('#logv')});const p=$('#lgt');setTimeout(()=>{p.scrollTop=p.scrollHeight},30)}
+if(N&&N.logText){$('#lgb').onclick=logOpen;$('#lgx').onclick=()=>morph($('#logv'),'logv-close',()=>{$('#logv').classList.remove('open');return $('#lgb')});
   $('#lgc').onclick=()=>{N.logClear();logOpen()};$('#lgs').onclick=()=>N.logShare();
   $('#lgcp').onclick=()=>{const tx=$('#lgt').textContent;(navigator.clipboard?navigator.clipboard.writeText(tx):Promise.reject()).then(()=>$('#lgcp').textContent='已复制',()=>N.logShare())}}
 else['#lgl','#lgr'].forEach(q=>$(q).style.display='none');
@@ -563,14 +596,16 @@ function openSet(){fdLine();batLine();lists();$('#testr').textContent='';$('#hl'
   ['#wkl','#wkr','#wks','#senl','#sen'].forEach(q=>$(q).style.display=N&&N.wakeSupported&&N.wakeSupported()?'':'none');
   if(N&&N.wakeSupported&&N.wakeSupported())wakeState(N.wakeStatus());
   if(N&&(cfg.brain==='local'||cfg.brain==='auto'))N.localPrepare();else $('#lst').textContent='';
-  $('#set').classList.add('open')}
+  if(!$('#set').classList.contains('open'))morph($('#gear'),'sheet-open',()=>{$('#set').classList.add('open');return $('#sheet')})}
+// the sheet folds back into the 设置 button
+function closeSet(){if(!$('#set').classList.contains('open'))return;morph($('#sheet'),'sheet-close',()=>{$('#set').classList.remove('open');return $('#gear')})}
 function wakeState(st){const on=st==='on'||st==='need_battery';$('#wk').textContent=on?'关闭后台唤醒':'开启：说“Hey Vega”叫出来';$('#wk').classList.toggle('main',!on);
   const why={need_mic:'要先允许 Vega 使用麦克风。',need_overlay:'要允许 Vega “显示在其他应用上层”：已经打开设置页，找到 Vega 打开开关，再回来点一次。',
     need_battery:'建议把 Vega 的电池用量设成“不受限制”，不然三星会把它在后台关掉。',on:'已开启：说“Hey Vega”。',off:''}[st];
   if(why!==undefined&&st!=='off')$('#wks').textContent=why}
 $('#wk').onclick=()=>{if(!N)return;const on=N.wakeStatus()==='on';wakeState(N.setWake(!on,$('#sen').value))};
 $('#br').onchange=()=>{if(N&&$('#br').value!=='cloud')N.localPrepare()};
-$('#gear').onclick=openSet;$('#set').onclick=e=>{if(e.target===$('#set'))$('#set').classList.remove('open')};
+$('#gear').onclick=openSet;$('#set').onclick=e=>{if(e.target===$('#set'))closeSet()};
 $('#ok').onclick=()=>{cfg={key:$('#k').value.trim(),title:$('#t').value.trim()||'Sir',about:$('#a').value.trim(),model:$('#mo').value,city:$('#city').value.trim()||'Adelaide',theme:$('#th').value,brain:$('#br').value,sens:$('#sen').value,voice:$('#vo').value,barge:$('#bg').value!=='0'};applyTheme();
   if(N&&N.setBarge)N.setBarge(cfg.barge);
   if(N&&N.setVoice)N.setVoice(cfg.voice);
@@ -579,13 +614,13 @@ $('#ok').onclick=()=>{cfg={key:$('#k').value.trim(),title:$('#t').value.trim()||
   if(N){N.setSecret('claude',cfg.key);const l=$('#hl').value.trim();if(l&&!setHome(l)){add('n','家里电脑的链接不对：要粘贴“开启远程”给出的完整链接。')}else{N.setSecret('home',l);if(!l){homeBase='';homeKey='';linkHome()}}
     S.set('cfg',{...cfg,key:''})}else S.set('cfg',cfg);
   if(WEB){const l=$('#hl').value.trim();if(l&&!setHome(l)){add('n','家里电脑的链接不对：要粘贴电脑上“开启远程”给出的完整链接。')}else{S.set('homeLink',l);if(!l){homeBase='';homeKey=''}}}
-  $('#set').classList.remove('open');add('n','设置已保存。');checkHome()};
-$('#wipe').onclick=()=>{hist=[];S.set('hist',hist);log.innerHTML='';$('#set').classList.remove('open');add('n','对话已清空（记忆和提醒还在）。')};
+  closeSet();add('n','设置已保存。');checkHome()};
+$('#wipe').onclick=()=>{hist=[];S.set('hist',hist);log.innerHTML='';closeSet();chatMode();add('n','对话已清空（记忆和提醒还在）。');setTimeout(()=>{log.innerHTML='';chatMode()},2500)};
 if(N){$('#conv').hidden=false;const showConv=()=>{$('#conv').classList.toggle('off',!conv);$('#conv').textContent=conv?'连续中':'连续'};showConv();
   $('#conv').onclick=()=>{conv=!conv;S.set('conv',conv);showConv();add('n',conv?'连续对话开：Vega 说完会自动接着听，你不说话它就停。':'连续对话关。')}}
 function applyTheme(){document.documentElement.style.setProperty('--c',cfg.theme||'#46d9ff');if(holo)holo.setColor(cfg.theme||'#46d9ff')}applyTheme();
 const CHIPS=N?['今天天气怎么样','帮我定个明早七点的闹钟','看看我复制的内容','最近有什么大事','家里电脑现在在干嘛']:['今天天气怎么样','最近有什么大事','半小时后提醒我喝水','家里电脑现在在干嘛'];
-$('#chips').innerHTML=CHIPS.map(()=>'<button class="chip"></button>').join('');[...$('#chips').children].forEach((b,i)=>{b.textContent=CHIPS[i];b.onclick=()=>ask(CHIPS[i])});
+$('#chips').innerHTML=CHIPS.map(()=>'<button class="chip"></button>').join('');[...$('#chips').children].forEach((b,i)=>{b.textContent=CHIPS[i];b.onclick=()=>{fromEl=b;ask(CHIPS[i])}});
 function showMute(){$('#mute').textContent=muted?'静音':'有声';$('#mute').classList.toggle('off',muted)}
 $('#mute').onclick=()=>{muted=!muted;S.set('muted',muted);if(muted)hush();showMute()};showMute();
 setInterval(()=>{if(OV)return;const now=Date.now(),due=reminders.filter(r=>r.when<=now);if(!due.length)return;
