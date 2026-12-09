@@ -9,6 +9,7 @@ class Holo {
     this.state = 'idle'; this.level = 0; this.running = false;
     this.w = {idle: 1, listening: 0, thinking: 0, speaking: 0};
     this.spin = 0; this.rip = 0; this.lv = 0; this.last = null; this.t0 = performance.now();
+    this.sx = 0; this.sv = 0; this.prevWant = 'idle';   // a small spring: the ring swells and settles when its state changes
     this.bars = new Float32Array(32).fill(2);
     this.setColor('#46d9ff');
     const ring = (r, n) => { const a = []; for (let i = 0; i < n; i++) { const t = i / n * Math.PI * 2; a.push([Math.cos(t) * r, Math.sin(t) * r, t]); } return a; };
@@ -44,6 +45,11 @@ class Holo {
     if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
     const t = (now - this.t0) / 1000, dt = this.last === null ? 0 : Math.min(.2, Math.max(0, t - this.last)); this.last = t;
     const want = this.w[this.state] === undefined ? 'idle' : this.state;
+    if (want !== this.prevWant) { this.sv += want === 'idle' ? -1.2 : 2.4; this.prevWant = want; }
+    for (let left = dt; left > 0; left -= 1 / 120) {                 // damped spring, small fixed steps (stable)
+      const h = Math.min(left, 1 / 120); this.sv += (-160 * this.sx - 11 * this.sv) * h; this.sx += this.sv * h;
+    }
+    const pop = 1 + .3 * this.sx;                                    // ~4% swell at most
     for (const k in this.w) this.w[k] += ((k === want ? 1 : 0) - this.w[k]) * (dt ? Math.min(1, dt * 6) : 1);
     const {idle: wi, listening: wl, thinking: wt, speaking: ws} = this.w;
     const target = Math.max(0, Math.min(1, this.level || 0));
@@ -55,7 +61,7 @@ class Holo {
     const rgba = (c, a) => `rgba(${c[0]},${c[1]},${c[2]},${Math.max(0, Math.min(1, a)).toFixed(3)})`;
     g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, W, H);
     g.globalCompositeOperation = 'lighter'; g.lineCap = 'round';
-    g.setTransform(k, 0, 0, k, cx, cy);                         // logical units from here on, centre at 0,0
+    g.setTransform(k * pop, 0, 0, k * pop, cx, cy);             // logical units from here on, centre at 0,0
     // core glow and hot centre
     const sig = 15 + 9 * level + 2.5 * breathe * wi;
     let gr = g.createRadialGradient(0, 0, 0, 0, 0, sig * 2.2);
