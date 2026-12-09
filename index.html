@@ -1,0 +1,503 @@
+<!doctype html>
+<html lang="zh"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#0b1220"><meta name="referrer" content="no-referrer">
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png">
+<title>Vega</title>
+<style>
+:root{--c:#46d9ff;--bg:#0b1220;--card:#121c30;--line:#22324d;--text:#dbe9f7;--dim:#8aa0bb}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0;overscroll-behavior:none}
+body{background:radial-gradient(ellipse at 50% 0%,#1c2c44 0%,#0b1220 55%,#05070c 100%) fixed;color:var(--text);
+ font:16px/1.55 "PingFang SC","Noto Sans SC","Microsoft YaHei UI",system-ui,sans-serif;display:flex;flex-direction:column}
+header{display:flex;align-items:center;gap:10px;padding:12px 16px;padding-top:calc(12px + env(safe-area-inset-top))}
+header b{font-size:18px;font-weight:600;letter-spacing:2px}
+#home{font-size:12.5px;color:var(--dim);margin-left:4px}#home.on{color:var(--c)}
+.ib{margin-left:auto;background:none;border:1px solid var(--line);color:var(--text);border-radius:18px;min-height:36px;padding:0 13px;font:inherit;font-size:14px}
+.ib+.ib{margin-left:8px}.ib.off{color:var(--dim)}
+#orbw{display:flex;justify-content:center;padding:0 0 2px}
+#orb{width:176px;height:176px;border-radius:50%;cursor:pointer;outline:none}
+#orb canvas,#ovc canvas{width:100%;height:100%;display:block}
+/* called up over other apps ("Vega" / assistant key): the screen dims and the hologram comes up in the middle */
+body.ov{background:transparent}
+body.ov>header,body.ov>#orbw,body.ov>#hint,body.ov>#log,body.ov>.chips,body.ov>footer{display:none}
+#ov{display:none;position:fixed;inset:0;z-index:4}
+body.ov #ov{display:block}
+#dim{position:absolute;inset:0;background:rgba(2,4,10,.66);opacity:0;transition:opacity .28s}
+#ov.show #dim{opacity:1}
+#ovc{position:absolute;left:0;right:0;top:50%;transform:translateY(-58%) scale(.86);opacity:0;transition:opacity .28s,transform .34s cubic-bezier(.2,.8,.2,1);
+ display:flex;flex-direction:column;align-items:center;pointer-events:none}
+#ov.show #ovc{opacity:1;transform:translateY(-58%) scale(1)}
+#ovh{width:min(78vw,46vh,400px);aspect-ratio:1}
+#capu,#capv{max-width:86vw;text-align:center;text-shadow:0 1px 8px #000}
+#capu{color:#b9c9dc;font-size:15px;min-height:22px;margin-top:6px}
+#capv{color:#f2fbff;font-size:18px;line-height:1.5;margin-top:8px;max-height:30vh;overflow:hidden}
+#hint{text-align:center;color:var(--dim);font-size:13.5px;min-height:20px;margin-bottom:4px}
+#log{flex:1;overflow-y:auto;padding:6px 14px 12px;display:flex;flex-direction:column;gap:10px}
+.m{max-width:86%;padding:10px 14px;border-radius:16px;white-space:pre-wrap;word-break:break-word}
+.me{align-self:flex-end;background:#1a3a52;border-bottom-right-radius:5px}
+.v{align-self:flex-start;background:var(--card);border:1px solid var(--line);border-bottom-left-radius:5px}
+.n{align-self:center;color:var(--dim);font-size:13px;text-align:center}
+footer{padding:10px 12px calc(12px + env(safe-area-inset-bottom));border-top:1px solid var(--line);background:rgba(8,13,24,.92);display:flex;gap:8px}
+input,select{background:#0a1322;color:var(--text);border:1px solid var(--line);border-radius:22px;padding:11px 16px;font:inherit;outline:none;min-width:0}
+input:focus,select:focus{border-color:var(--c)}
+#box{flex:1}
+button.b{font:inherit;border:0;border-radius:22px;background:#16233a;color:var(--text);padding:0 18px;min-height:46px}
+button.b.main{background:var(--c);color:#04202f;font-weight:600}
+button:disabled{opacity:.45}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:0 14px 10px;scrollbar-width:none}.chips::-webkit-scrollbar{display:none}
+.chip{flex:none;background:#101b2e;border:1px solid var(--line);color:var(--text);border-radius:16px;padding:7px 13px;font:inherit;font-size:14px}
+.li{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-top:1px solid var(--line)}.li span{flex:1;word-break:break-word}
+.li button{background:none;border:1px solid var(--line);color:#ff9aa5;border-radius:12px;min-height:32px;padding:0 10px;font:inherit;font-size:13px}
+#sheet h3{font-size:14px;color:var(--c);margin:20px 0 2px;letter-spacing:1px}.empty{color:var(--dim);font-size:13.5px;padding:8px 0}
+#set{position:fixed;inset:0;background:rgba(3,6,12,.86);display:none;align-items:flex-end;z-index:5}
+#set.open{display:flex}
+#sheet{background:#0e1728;border-top:1px solid var(--line);border-radius:20px 20px 0 0;width:100%;max-height:92%;overflow-y:auto;padding:18px 18px calc(22px + env(safe-area-inset-bottom))}
+#sheet h2{margin:0 0 12px;font-size:17px}#sheet label{display:block;color:var(--dim);font-size:13px;margin:14px 0 6px}
+#sheet input,#sheet select{width:100%;border-radius:12px}#sheet small{color:var(--dim);display:block;margin-top:6px;font-size:12.5px}
+#sheet .row{display:flex;gap:10px;margin-top:18px}#sheet .row button{flex:1}
+/* downloads (Vega's voice, the phone's own brain): a small card with a glowing bar, under the header */
+#dl{position:fixed;left:14px;right:14px;top:calc(58px + env(safe-area-inset-top));z-index:3;display:none;flex-direction:column;gap:8px;pointer-events:none}
+body.ov #dl{display:none!important}
+.dlc{background:rgba(14,23,40,.94);border:1px solid var(--line);border-radius:14px;padding:10px 14px;box-shadow:0 6px 24px rgba(0,0,0,.4)}
+.dlc span{display:flex;justify-content:space-between;font-size:13.5px;color:var(--text)}.dlc em{font-style:normal;color:var(--c)}
+.pb{height:5px;border-radius:3px;background:#1a2740;margin-top:7px;overflow:hidden}
+.pb i{display:block;height:100%;width:0;border-radius:3px;background:linear-gradient(90deg,#1f78b4,var(--c));box-shadow:0 0 10px var(--c);transition:width .4s}
+#pcs label{display:flex;align-items:center;gap:10px;color:var(--text);font-size:15px;margin:10px 0 0}#pcs input{width:auto!important}#pcs em{font-style:normal;color:var(--dim);font-size:13px}
+.pb.spin i{width:30%!important;animation:spin 1.2s ease-in-out infinite}@keyframes spin{0%{margin-left:-30%}100%{margin-left:100%}}
+</style></head><body>
+<header><b>VEGA</b><span id="home"></span>
+<button class="ib off" id="conv" aria-label="连续对话" hidden>连续</button><button class="ib" id="mute" aria-label="开关声音" style="margin-left:8px">有声</button><button class="ib" id="gear" aria-label="设置">设置</button></header>
+<div id="orbw"><div id="orb" role="button" aria-label="点一下说话" tabindex="0"><canvas id="holo"></canvas></div></div>
+<div id="hint">点光环说话，或在下面打字</div>
+<div id="log"></div>
+<div id="dl"></div>
+<div class="chips" id="chips"></div>
+<footer><button class="b" id="pic" aria-label="发图片" style="padding:0 14px">图</button><input type="file" id="file" accept="image/*" hidden><input id="box" placeholder="跟 Vega 说…" enterkeyhint="send" autocomplete="off"><button class="b main" id="send">发送</button></footer>
+
+<div id="ov"><div id="dim"></div><div id="ovc"><div id="ovh"><canvas id="ovholo"></canvas></div><div id="capu"></div><div id="capv"></div></div></div>
+<div id="set"><div id="sheet">
+<h2>设置</h2>
+<label for="k">Claude API 密钥</label><input id="k" type="password" autocomplete="off" placeholder="sk-ant-…">
+<small>只存在这台手机上。</small>
+<div class="row" style="margin-top:10px"><button class="b" id="test">测试密钥</button></div><small id="testr"></small>
+<label id="acl">Vega 账号</label><small id="acs"></small><div class="row" style="margin-top:8px" id="acr"><button class="b" id="acb">登录 Vega 账号</button></div><div id="pcs"></div>
+<label for="hl" id="hll" style="display:none">家里电脑的链接</label><input id="hl" type="password" autocomplete="off" placeholder="电脑上“开启远程”给的链接" style="display:none">
+<label for="t">Vega 怎么称呼你</label><input id="t" autocomplete="off">
+<label for="a">关于你</label><input id="a" autocomplete="off">
+<label for="mo">用哪个模型</label><select id="mo"><option value="auto">自动</option><option value="claude-haiku-5-5">Haiku</option><option value="claude-sonnet-5-5">Sonnet</option><option value="claude-opus-5-5">Opus</option></select>
+<label for="br">用哪个大脑</label><select id="br"><option value="auto">自动</option><option value="cloud">云端 Claude</option><option value="local">手机本地</option></select><small id="lst"></small>
+<label id="wkl">后台唤醒</label><div class="row" style="margin-top:0" id="wkr"><button class="b" id="wk">开启：说“Hey Vega”叫出来</button></div><small id="wks"></small>
+<label for="vo">声音</label><select id="vo"><option value="vega">Vega 的声音</option><option value="system">手机自带</option></select><small id="vos"></small>
+<label for="sen" id="senl">唤醒灵敏度</label><select id="sen"><option value="low">低</option><option value="mid">中</option><option value="high">高</option></select>
+<label for="city">所在城市</label><input id="city" autocomplete="off">
+<label for="th">光环颜色</label><select id="th"><option value="#46d9ff">星蓝</option><option value="#b48cff">星紫</option><option value="#ffd166">琥珀</option><option value="#5dffb0">极光绿</option><option value="#ff7a8a">绯红</option></select>
+<div class="row"><button class="b" id="wipe">清空对话</button><button class="b main" id="ok">保存</button></div>
+<h3>Vega 记得的事</h3><div id="meml"></div>
+<h3>还没到时间的提醒</h3><div id="reml"></div>
+<h3>用量</h3><small id="use"></small>
+<small id="ver" style="margin-top:16px">Vega 手机版</small>
+</div></div>
+
+<script src="holo.js"></script>
+<script>
+'use strict';
+const $=s=>document.querySelector(s),log=$('#log');
+// ---------------------------------------------------------------- storage (this phone only)
+const S={get(k,d){try{const v=localStorage.getItem('vm_'+k);return v===null?d:JSON.parse(v)}catch(e){return d}},
+         set(k,v){try{localStorage.setItem('vm_'+k,JSON.stringify(v))}catch(e){}}};
+const N=window.VegaNative||null;       // present inside the Android app: native listening, speaking, secrets, alarms
+let cfg=S.get('cfg',{key:'',title:'Sir',about:'',model:'auto',city:'Adelaide',brain:'auto'});
+if(!S.get('brainAuto',0)){S.set('brainAuto',1);if(cfg.brain==='cloud'){cfg.brain='auto';S.set('cfg',{...cfg,key:''})}}   // 自动 (cloud, and the phone's own when offline) is the default now
+if(N){cfg.key=N.getSecret('claude')}
+// Vega's own voice on the phone (downloaded once); until it's ready the phone's voice speaks
+let voiceState='off',voicePct=0;
+const dls={};
+function dlShow(id,label,pct,done){const box=$('#dl');let c=dls[id];
+  if(!c){c=dls[id]=document.createElement('div');c.className='dlc';c.innerHTML='<span><b></b><em></em></span><div class="pb"><i></i></div>';box.appendChild(c)}
+  c.querySelector('b').textContent=label;c.querySelector('em').textContent=done?'好了':pct==null?'':pct+'%';
+  c.querySelector('.pb').classList.toggle('spin',pct==null&&!done);c.querySelector('i').style.width=(done?100:pct||0)+'%';
+  box.style.display='flex';
+  if(done){setTimeout(()=>{c.remove();delete dls[id];if(!Object.keys(dls).length)box.style.display='none'},2200)}}
+function dlHide(id){const c=dls[id];if(c){c.remove();delete dls[id]}if(!Object.keys(dls).length)$('#dl').style.display='none'}
+function voiceLine(){const el=$('#vos');if(!el)return;const s=voiceState;
+  el.innerHTML=s==='wifi'?'连上 Wi-Fi 会自动下载（约 200 MB）。<a href="#" id="vodl">现在用流量下载</a>':s==='download'?`正在下载 Vega 的声音… ${voicePct}%`:
+    s==='loading'?'正在准备 Vega 的声音…':s==='ready'?'Vega 的声音已经就绪。':s==='slow'?'这台手机跑 Vega 的声音太慢，先用手机自带的声音。':
+    s==='failed'?'Vega 的声音没准备好（网络断了？），先用手机自带的声音。<a href="#" id="vodl">重试</a>':'';
+  const a=$('#vodl');if(a)a.onclick=e=>{e.preventDefault();if(N&&N.downloadVoice)N.downloadVoice()}}
+let pendingImg=null,conv=S.get('conv',false),usage=S.get('usage',{}),lastTier='';
+const MODELS={haiku:'claude-haiku-5-5',sonnet:'claude-sonnet-5-5',opus:'claude-opus-5-5'},PRICE={haiku:[0.1,0.5],sonnet:[2,10],opus:[4,20]};   // USD per million tokens (in, out): a rough guide only
+const EASY=/打开|关掉|关闭|音量|大声|小声|静音|暂停|播放|下一首|上一首|放歌|放首|来首|闹钟|倒计时|计时|提醒|手电|几点|星期几|几号|天气|电量|导航|你好|在吗|谢谢|晚安|早上好/;
+const HARD=/分析|规划|计划一下|安排一下|为什么|怎么办|怎么看|比较|对比|总结|概括|解释|讲讲|讲一下|教我|证明|推导|写一|写个|写篇|写封|帮我写|改一下|润色|翻译|检查|建议|想想|帮我想|这道题|怎么做|值不值|该不该|哪个好|优缺点/;
+const TOPIC=/复习|作业|论文|报告|代码|报错/;     // study / work topics: think harder unless it's a plain command about them
+function pickTier(t,img){const n=(t.match(/[\w\u4e00-\u9fff]/g)||[]).length;if(img||HARD.test(t)||n>=60)return 'opus';if(EASY.test(t)&&n<=18)return 'haiku';if(TOPIC.test(t))return 'opus';if(n<=6&&lastTier)return lastTier;return 'sonnet'}
+function tierOf(m){return Object.keys(MODELS).find(k=>MODELS[k]===m)||'sonnet'}
+let hist=S.get('hist',[]),memory=S.get('memory',[]),reminders=S.get('reminders',[]),muted=S.get('muted',false),busy=false;
+// the home PC's key may arrive once in the link (?k=...): keep it on this device and take it out of the address bar
+(()=>{const u=new URL(location.href);if(u.searchParams.get('k')){try{localStorage.setItem('vegaKey',u.searchParams.get('k'))}catch(e){}
+  u.searchParams.delete('k');history.replaceState(null,'',u.pathname)}})();
+let homeKey='',homeBase='../';try{homeKey=localStorage.getItem('vegaKey')||''}catch(e){}
+function setHome(link){   // "https://pc-name.xxx.ts.net/m/?k=KEY" (from 开启远程.bat) -> where the home PC is + its key
+  try{const u=new URL(link.trim());const k=u.searchParams.get('k')||'';if(u.protocol!=='https:'||!k)return false;
+    homeBase=u.origin+'/';homeKey=k;return true}catch(e){return false}}
+const WEB=!N&&/\.github\.io$/.test(location.hostname);   // the free web version (iPhone): his PC's link is pasted in settings
+if(N){homeBase='';homeKey='';const l=N.getSecret('home');if(l)setHome(l)}
+if(WEB){homeBase='';homeKey='';const l=S.get('homeLink','');if(l)setHome(l)}
+if(!(N&&N.linkStatus))['#acl','#acs','#acr','#pcs'].forEach(q=>{const e=document.querySelector(q);if(e)e.style.display='none'});
+if(N&&N.setVoice)N.setVoice(cfg.voice||'vega');
+// ---------------------------------------------------------------- the Vega account: the phone and his computers on one
+// private network (Tailscale inside Vega), signed in once in the browser
+let link={state:'off',peers:[]},linkOpened='',linkTimer=0;
+const pcName=n=>String(n||'').replace(/^vega-/i,'');
+function linkPoll(){if(!N||!N.linkStatus)return;try{link=JSON.parse(N.linkStatus())}catch(e){link={state:'error',peers:[]}}
+  if(link.state==='login'&&link.auth&&link.auth!==linkOpened&&S.get('linkWant',0)){linkOpened=link.auth;N.openUrl(link.auth)}
+  if(link.state==='running'){S.set('linkOn',1);S.set('linkWant',0);const pcs=(link.peers||[]).filter(p=>p.vega);let pc=S.get('linkPC','');
+    if(!pcs.some(p=>p.name===pc)&&pcs.length){pc=(pcs.find(p=>p.online)||pcs[0]).name;S.set('linkPC',pc)}linkHome()}
+  accLine()}
+function linkHome(){if(!N||!N.linkPort)return;const pc=S.get('linkPC',''),port=N.linkPort();
+  if(pc&&port&&!N.getSecret('home')){const nb=`http://127.0.0.1:${port}/${pc}/`;if(homeBase!==nb){homeBase=nb;homeKey='account';checkHome()}}}
+function linkWatch(ms){clearInterval(linkTimer);linkPoll();linkTimer=setInterval(linkPoll,ms)}
+function accLine(){const s=$('#acs'),b=$('#acb'),box=$('#pcs');if(!s||!N||!N.linkStatus){if($('#acl'))['#acl','#acs','#acr'].forEach(q=>$(q).style.display='none');return}
+  const st=link.state;b.style.display='';
+  if(st==='running'){s.textContent='已登录：'+(link.login||'')+'。用同一个账号登录的电脑会出现在下面。';b.textContent='退出登录'}
+  else if(st==='login'){s.textContent='在浏览器里登录（谷歌、微软、苹果账号都可以），登好回到 Vega。';b.textContent='打开登录页'}
+  else if(st==='starting'){s.textContent='正在连接…';b.style.display='none'}
+  else if(st==='error'){s.textContent='没连上：'+(link.error||'')+'。';b.textContent='重试'}
+  else{s.textContent='登录后，手机和你的电脑会自动连上，在外面也能叫家里的电脑做事。';b.textContent='登录 Vega 账号'}
+  const pcs=(link.peers||[]).filter(p=>p.vega);
+  box.innerHTML=st==='running'?(pcs.length?'':'<small>还没有电脑：在电脑上的 Vega 设置里用同一个账号登录。</small>')+pcs.map(p=>
+    `<label><input type="radio" name="pc" value="${p.name}" ${p.name===S.get('linkPC','')?'checked':''}>${pcName(p.name)} <em>${p.online?'在线':'离线'}</em></label>`).join(''):'';
+  box.querySelectorAll('input').forEach(r=>r.onchange=()=>{S.set('linkPC',r.value);linkHome();checkHome()})}
+if(N&&N.linkStart){$('#acb').onclick=()=>{const st=link.state;
+    if(st==='running'){N.linkLogout();S.set('linkOn',0);homeBase='';homeKey='';setTimeout(linkPoll,800);checkHome();return}
+    if(st==='login'&&link.auth){N.openUrl(link.auth);return}
+    S.set('linkWant',1);const e=N.linkStart();if(e){link={state:'error',error:e,peers:[]};accLine();return}linkWatch(1500)};
+  if(S.get('linkOn',0)||S.get('linkWant',0)){N.linkStart();linkWatch(S.get('linkOn',0)?30000:1500)}}
+function add(cls,t){const d=document.createElement('div');d.className='m '+cls;d.textContent=t;log.appendChild(d);log.scrollTop=log.scrollHeight;return d}
+function hint(t){$('#hint').textContent=t}
+const OV=new URLSearchParams(location.search).has('overlay');      // the copy that comes up over other apps
+if(OV)document.body.classList.add('ov');
+if(N&&!OV&&(cfg.brain||'auto')!=='cloud'&&N.localPrepare)setTimeout(()=>N.localPrepare(),1500);
+const holo=window.Holo?new Holo(OV?$('#ovholo'):$('#holo')):null;
+function orb(s){const st={listen:'listening',think:'thinking',speak:'speaking'}[s]||'idle';$('#orb').className=s||'';if(holo){holo.state=st;if(st!=='listening')holo.level=0}}
+if(holo)holo.start();
+setInterval(()=>{if(holo&&holo.state==='speaking')holo.level=.28+.22*Math.abs(Math.sin(Date.now()/170))*Math.abs(Math.sin(Date.now()/410))},90);
+
+// ---------------------------------------------------------------- speaking (the phone's own voice)
+let voice=null;
+function pickVoice(){const vs=speechSynthesis.getVoices();voice=vs.find(v=>/zh[-_]CN/i.test(v.lang)&&/male|男|yun|kang/i.test(v.name))||vs.find(v=>/zh[-_]CN/i.test(v.lang))||vs.find(v=>/^zh/i.test(v.lang))||null}
+if('speechSynthesis' in window){pickVoice();speechSynthesis.onvoiceschanged=pickVoice}
+let speaking=0;
+function say(t){if(N){if(muted||!t.trim())return;if(!N.canSpeak()){if(!say.warned){say.warned=1;add('n','手机里没有中文语音，所以读不出来：到系统设置的“文字转语音”里装一个中文语音。')}return}
+    speaking++;orb('speak');N.speak(t.replace(/[*#`_]/g,''));return}
+  if(muted||!('speechSynthesis' in window)||!t.trim())return;const u=new SpeechSynthesisUtterance(t.replace(/[*#`_]/g,''));
+  if(voice)u.voice=voice;u.lang=voice?voice.lang:'zh-CN';u.rate=1.05;u.pitch=0.85;speaking++;orb('speak');
+  u.onend=u.onerror=()=>{if(--speaking<=0){speaking=0;if(!busy)orb('')}};speechSynthesis.speak(u)}
+function hush(){if(N)N.stopSpeaking();else if('speechSynthesis' in window)speechSynthesis.cancel();speaking=0}
+let listening=false;
+window.vegaNativeEvent=(name,text)=>{
+  if(name==='listen_level'){const v=Math.max(0,Math.min(1,(parseFloat(text)+2)/12));if(holo)holo.level=v;return}
+  if(name==='wake'){ovWake();return}
+  if(name==='local_result'||name==='local_status'){localEvent(name,text);return}
+  if(name==='wake_state'){wakeState(text);return}
+  if(name==='voice_state'){const [s,p]=text.split('|');const was=voiceState;voiceState=s;voicePct=+p||0;voiceLine();
+    if(s==='download')dlShow('voice','下载 Vega 的声音（约 200 MB）',voicePct);else if(s==='loading')dlShow('voice','准备 Vega 的声音',null);
+    else if(s==='ready'&&(was==='loading'||was==='download'))dlShow('voice','Vega 的声音',100,true);else dlHide('voice');
+    if(s==='download'&&was!=='download'&&!OV&&!S.get('voiceNote',0)){S.set('voiceNote',1);add('n','正在下载 Vega 的声音（约 200 MB），好了会自动换上；在这之前先用手机自带的声音。')}
+    if(s==='ready'&&was==='loading'&&!OV&&!S.get('voiceReadyNote',0)){S.set('voiceReadyNote',1);add('n','Vega 的声音换好了，和电脑上的是同一把嗓子。')}
+    return}
+  if(name==='shared_text'){$('#box').value=text.slice(0,4000);add('n','收到你分享来的文字，已放进输入框：直接发送，或先在前面加一句要 Vega 做什么。');$('#box').focus();return}
+  if(name==='shared_image'){pendingImg=text;$('#pic').classList.add('main');add('n','收到你分享来的图片：说话或打字告诉 Vega 要它看什么（直接点发送 = 看看这张图）。');return}
+  if(name==='assist'){if(!busy&&!listening)listen();return}
+  if(name==='speak_end'){if(--speaking<=0){speaking=0;if(!busy){orb('');if((conv||OV)&&!listening)setTimeout(()=>{if(!busy&&!speaking&&!listening)listen()},350)}}}
+  else if(name==='listen_start'){orb('listen');hint('在听…')}
+  else if(name==='listen_partial'){hint(text);if(OV)$('#capu').textContent=text}
+  else if(name==='listen_final'){listening=false;orb('');hint('点光环说话，或在下面打字');if(text&&text.trim())ask(text.trim());else if(OV)ovClose(300)}
+  else if(name==='listen_error'){listening=false;orb('');hint('点光环说话，或在下面打字');if(OV){if(text)$('#capv').textContent=text;ovClose(text?1800:250)}else if(text)add('n',text)}};
+class Splitter{constructor(){this.b=''}feed(d){this.b+=d;const out=[];let m;while((m=this.b.match(/^[\s\S]*?[。！？!?；;\n]+/))){out.push(m[0]);this.b=this.b.slice(m[0].length)}return out}
+  flush(){const r=this.b.trim();this.b='';return r?[r]:[]}}
+
+// ---------------------------------------------------------------- tools that run on the phone
+const TOOLS=[
+ {name:'remember',description:'长期记住关于他的一件事（喜好、习惯、课程、重要信息）。只在他让你记、或明显值得长期记住时用。',input_schema:{type:'object',properties:{fact:{type:'string'}},required:['fact']}},
+ {name:'forget',description:'忘掉包含某个关键词的记忆。',input_schema:{type:'object',properties:{keyword:{type:'string'}},required:['keyword']}},
+ {name:'add_reminder',description:'在某个时间提醒他一件事。when 用本地时间 ISO 格式，如 2026-12-06T21:30。',input_schema:{type:'object',properties:{when:{type:'string'},text:{type:'string'}},required:['when','text']}},
+ {name:'list_reminders',description:'列出还没到时间的提醒。',input_schema:{type:'object',properties:{}}},
+ {name:'cancel_reminder',description:'取消一个提醒（按编号）。',input_schema:{type:'object',properties:{id:{type:'string'}},required:['id']}},
+ {name:'weather',description:'查天气（默认他所在的城市）。',input_schema:{type:'object',properties:{city:{type:'string'},days:{type:'integer'}}}},
+ {name:'ask_home_pc',description:'把一件事交给家里电脑上的 Vega 去做（操作电脑、读电脑上的文件、放歌、关机、查电脑上的日程等）。request 写清楚要它做什么。只有家里电脑开着并连得上时才能用；连不上就如实告诉他。',input_schema:{type:'object',properties:{request:{type:'string'}},required:['request']}}];
+const S1={type:'string'},PHONE_TOOLS=[
+ {name:'phone_alarm',description:'在手机的闹钟应用里设一个闹钟（每天起床这类用这个；一次性的事用 add_reminder）。hour 0-23，minute 0-59。',input_schema:{type:'object',properties:{hour:{type:'integer'},minute:{type:'integer'},label:S1},required:['hour','minute']}},
+ {name:'phone_timer',description:'在手机上开一个倒计时。',input_schema:{type:'object',properties:{minutes:{type:'number'},label:S1},required:['minutes']}},
+ {name:'open_app',description:'打开手机上的一个应用（按名字找）。',input_schema:{type:'object',properties:{name:S1},required:['name']}},
+ {name:'dial',description:'打开拨号界面并填好号码（他自己按拨出）。',input_schema:{type:'object',properties:{number:S1},required:['number']}},
+ {name:'sms_draft',description:'打开短信界面，填好号码和内容（他自己按发送，你不能替他发）。',input_schema:{type:'object',properties:{number:S1,text:S1},required:['number','text']}},
+ {name:'navigate',description:'在地图应用里搜一个地点或开始导航。',input_schema:{type:'object',properties:{place:S1},required:['place']}},
+ {name:'open_url',description:'用手机浏览器打开一个网址。',input_schema:{type:'object',properties:{url:S1},required:['url']}},
+ {name:'clipboard_read',description:'读他手机剪贴板里的文字（他说“翻译/总结/看看我复制的内容”时用）。',input_schema:{type:'object',properties:{}}},
+ {name:'flashlight',description:'开关手电筒。',input_schema:{type:'object',properties:{on:{type:'boolean'}},required:['on']}},
+ {name:'phone_volume',description:'调或查手机的媒体音量。percent 0-100；不给就是只查。',input_schema:{type:'object',properties:{percent:{type:'integer'}}}},
+ {name:'battery_status',description:'查手机电量和是否在充电。',input_schema:{type:'object',properties:{}}},
+ {name:'calendar_event',description:'在手机日历里新建一个日程（会打开日历的新建界面并填好，他自己点保存）。start/end 用本地时间 ISO 格式。',input_schema:{type:'object',properties:{title:S1,start:S1,end:S1,location:S1},required:['title','start']}},
+ {name:'share_text',description:'把一段文字通过系统分享面板发到别的应用（微信、备忘录等，他自己选）。',input_schema:{type:'object',properties:{text:S1},required:['text']}},
+ {name:'phone_checkup',description:'给手机做个体检：存储剩多少、内存、电池温度和健康、省电模式、动画速度、多久没重启。他说“优化一下手机”“手机好卡”“手机发烫”“空间不够”时先用这个，再根据结果给一两条最有用的建议。',input_schema:{type:'object',properties:{}}},
+ {name:'phone_open',description:'打开手机里能清理和优化的页面，让他自己点（安卓不允许应用替他清理别的应用）：device_care（三星的设备维护，有一键优化）、storage（存储清理）、battery（耗电排行）、apps（应用列表，卸载不用的）、data（流量）、display（亮度、刷新率）、developer（开发者选项，调动画速度）。',input_schema:{type:'object',properties:{what:{type:'string',enum:['device_care','storage','battery','apps','data','display','developer']}},required:['what']}}];
+function phoneTool(name,a){const ok=r=>r==='ok';
+  if(name==='phone_alarm'){const r=N.setAlarm(a.hour|0,a.minute|0,a.label||'Vega');return ok(r)?`闹钟设好了：${a.hour}点${String(a.minute|0).padStart(2,'0')}分。`:r}
+  if(name==='phone_timer'){const r=N.setTimer(Math.round((a.minutes||1)*60),a.label||'Vega');return ok(r)?`倒计时 ${a.minutes} 分钟开始了。`:r}
+  if(name==='open_app')return N.openApp(a.name||'');
+  if(name==='dial'){const r=N.dial(a.number||'');return ok(r)?'拨号界面打开了，号码已填好，等他按拨出。':r}
+  if(name==='sms_draft'){const r=N.smsDraft(a.number||'',a.text||'');return ok(r)?'短信界面打开了，内容已填好，等他按发送。':r}
+  if(name==='navigate'){const r=N.navigate(a.place||'');return ok(r)?'地图打开了。':r}
+  if(name==='open_url'){const r=N.openUrl(a.url||'');return ok(r)?'网页打开了。':r}
+  if(name==='clipboard_read'){const t=N.clipboard();return t?'剪贴板里的内容：\n'+t.slice(0,6000):'剪贴板是空的。'}
+  if(name==='flashlight'){const r=N.torch(!!a.on);return ok(r)?(a.on?'手电筒开了。':'手电筒关了。'):r}
+  if(name==='phone_volume'){const v=N.mediaVolume(typeof a.percent==='number'?a.percent:-1);return `媒体音量现在 ${v}%。`}
+  if(name==='battery_status'){const [p,c]=N.battery().split('|');return `电量 ${p}%，${c==='1'?'正在充电':'没在充电'}。`}
+  if(name==='calendar_event'){const b=new Date(a.start);if(isNaN(b))return '开始时间格式不对。';let e=a.end?new Date(a.end):new Date(b.getTime()+3600000);if(isNaN(e))e=new Date(b.getTime()+3600000);
+    const r=N.calendarEvent(a.title||'',b.getTime(),e.getTime(),a.location||'');return ok(r)?'日历的新建界面打开了，内容已填好，等他点保存。':r}
+  if(name==='share_text'){const r=N.shareText(a.text||'');return ok(r)?'分享面板打开了，等他选发到哪。':r}
+  if(name==='phone_checkup'){let d={};try{d=JSON.parse(N.phoneCheckup())}catch(e){}const r=x=>Math.round(x*10)/10;
+    return `体检结果（${d.model||'手机'}，安卓 ${d.android||'?'}）：存储 ${r(d.storage_free_gb||0)} / ${r(d.storage_total_gb||0)} GB 可用；内存 ${r(d.ram_free_gb||0)} / ${r(d.ram_total_gb||0)} GB 可用${d.ram_low?'（偏紧）':''}；`+
+      `电量 ${d.battery_pct}%，电池 ${d.battery_temp_c}°C，健康 ${d.battery_health}${d.charging?'，在充电':''}；省电模式${d.power_saver_on?'开着':'关着'}；动画速度 ${d.animation_scale}；已经 ${r(d.uptime_hours||0)} 小时没重启；`+
+      `Vega 的电池设置${d.vega_battery_unrestricted?'不受限制':'受限制（后台唤醒可能被关掉）'}。${d.samsung?'这是三星手机，有“设备维护”可以一键优化。':''}`}
+  if(name==='phone_open'){const r=N.phoneOpen(a.what||'');return ok(r)?'页面打开了，等他自己点。':r}
+  return null}
+const SERVER_TOOLS=[{type:'web_search_20250305',name:'web_search',max_uses:3}];
+const WMO={0:'晴',1:'大致晴',2:'多云',3:'阴',45:'雾',48:'雾',51:'小毛毛雨',53:'毛毛雨',55:'大毛毛雨',61:'小雨',63:'中雨',65:'大雨',71:'小雪',73:'中雪',75:'大雪',80:'阵雨',81:'阵雨',82:'强阵雨',95:'雷雨',96:'雷雨夹冰雹',99:'雷雨夹冰雹'};
+async function homeFetch(path,opt){const c=new AbortController(),t=setTimeout(()=>c.abort(),(opt&&opt.ms)||4000);
+  if(!homeBase){clearTimeout(t);throw new Error('no home')}
+  try{return await fetch(homeBase+path,{...opt,signal:c.signal,headers:{'X-Vega-Key':homeKey,...((opt&&opt.headers)||{})}})}finally{clearTimeout(t)}}
+async function runTool(name,a){
+  if(N){const r=phoneTool(name,a);if(r!==null)return r}
+  if(name==='remember'){memory.push(a.fact);S.set('memory',memory);return '记住了。'}
+  if(name==='forget'){const n=memory.length;memory=memory.filter(m=>!m.includes(a.keyword));S.set('memory',memory);return n===memory.length?'没有包含这个词的记忆。':`忘掉了 ${n-memory.length} 条。`}
+  if(name==='add_reminder'){const t=new Date(a.when);if(isNaN(t))return '时间格式不对。';if(t<Date.now()-60000)return '这个时间已经过去了。';
+    const id=Math.random().toString(36).slice(2,6);reminders.push({id,when:t.getTime(),text:a.text});S.set('reminders',reminders);
+    if(N){N.scheduleReminder(id,t.getTime(),a.text);return `已设好（编号 ${id}）：${t.toLocaleString('zh-CN',{hour12:false})} 提醒“${a.text}”。到点手机会弹通知，Vega 关着也会响。`}
+    if('Notification' in window&&Notification.permission==='default')try{Notification.requestPermission()}catch(e){}
+    return `已设好（编号 ${id}）：${t.toLocaleString('zh-CN',{hour12:false})} 提醒“${a.text}”。手机版只有在 Vega 开着时才会响。`}
+  if(name==='list_reminders'){const r=reminders.filter(x=>x.when>Date.now());return r.length?r.map(x=>`${x.id}：${new Date(x.when).toLocaleString('zh-CN',{hour12:false})} ${x.text}`).join('\n'):'没有提醒。'}
+  if(name==='cancel_reminder'){if(N)N.cancelReminder(a.id);const n=reminders.length;reminders=reminders.filter(x=>x.id!==a.id);S.set('reminders',reminders);return n===reminders.length?'没找到这个编号。':'已取消。'}
+  if(name==='weather'){const city=a.city||cfg.city||'Adelaide',days=Math.max(1,Math.min(7,a.days||2));
+    const g=await (await fetch('https://geocoding-api.open-meteo.com/v1/search?count=1&language=zh&name='+encodeURIComponent(city))).json();
+    if(!g.results||!g.results.length)return '没找到这个城市：'+city;const p=g.results[0];
+    const w=await (await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${p.latitude}&longitude=${p.longitude}&current=temperature_2m,weather_code,wind_speed_10m&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days=${days}`)).json();
+    let s=`${p.name}现在 ${Math.round(w.current.temperature_2m)} 度，${WMO[w.current.weather_code]||''}，风速 ${Math.round(w.current.wind_speed_10m)} 公里每小时。`;
+    w.daily.time.forEach((d,i)=>{s+=`\n${d}：${WMO[w.daily.weather_code[i]]||''}，${Math.round(w.daily.temperature_2m_min[i])} 到 ${Math.round(w.daily.temperature_2m_max[i])} 度，降水概率 ${w.daily.precipitation_probability_max[i]}%`});return s}
+  if(name==='ask_home_pc'){if(!homeKey)return N?'还没连上家里的电脑：要在设置里登录 Vega 账号（电脑上也登录同一个）。':'这台手机还没有和家里的电脑配对（要用电脑上“开启远程”给的链接打开一次）。';
+    try{const r=await homeFetch('api/ask',{method:'POST',ms:120000,headers:{'Content-Type':'application/json','X-Vega-Audio':'0'},body:JSON.stringify({text:a.request})});
+      if(r.status===403)return '家里电脑不认这把钥匙，需要重新配对。';const out=[];
+      (await r.text()).split('\n').forEach(l=>{if(!l)return;try{const e=JSON.parse(l);if(e.say)out.push(e.say);if(e.error)out.push('出错：'+e.error)}catch(x){}});
+      return '家里的 Vega 回答：'+(out.join('')||'（没有回答）')}catch(e){return '连不上家里的电脑（电脑没开、Vega 没开，或手机没开 Tailscale）。'}}
+  return '没有这个工具。'}
+
+// ---------------------------------------------------------------- the brain: Claude, straight from the phone
+function systemPrompt(){const now=new Date();
+  return `你是 Vega，一位私人 AI 管家，现在运行在主人的手机上（手机版）。你是原创角色，不是任何电影里的 AI。${cfg.about?'\n关于他：'+cfg.about:''}
+称呼他“${cfg.title||'Sir'}”，不必每句都带。默认说中文；他说英文就用英文。
+说话方式（你的回答会被直接读出来，要听起来像一个真人在跟他聊天）：
+- 像一个聪明、亲切、反应快的朋友兼管家那样说话：口语、自然、有温度，不像播报，也不像对讲机。
+- 简短，但要是完整的口语句子：一般一到三句。别只扔一个词或“已完成。”这种电报腔，说成“好了，已经帮你设好了。”。他说“详细讲讲”时再展开，也拆成短句。
+- 句子要有起伏：长短句错开；该停顿的地方用逗号断开；问他的话用问号结尾；轻松的话可以带个自然的语气词（吧、呢、啦、哈），但一句最多一个；开头直接说内容，不要用“嗯”“好的”起头。
+- 回应他的情绪：他累了、烦了、高兴了，先用半句话接住，再说正事。不复述他的问题，不说“好的，我来帮你……”这类开场白，不在结尾问“还有什么需要吗”。
+- 要花时间的事（联网搜索、问家里的电脑）：先用一句话说你在弄了（“我查一下，稍等。”），做完直接说结果。
+- 不要用 Markdown、列表符号、表情、链接或代码块；数字、时间、单位写成方便朗读的样子。
+- 沉稳可靠，偶尔带一点冷幽默；不奉承，不说空话。结论先说。
+他的话可能是语音识别出来的，会有同音错字，按读音和上下文理解本意。
+你在手机上能做的：聊天、回答问题、联网搜索、查天气、记住关于他的事、设提醒（${N?'到点手机会弹通知，Vega 关着也会响':'只有 Vega 开着时才会响'}）。
+${N?'你还能操作这台手机：设闹钟和倒计时、打开应用、打开拨号和短信界面（拨出和发送要他自己按）、地图导航、打开网页、分享文字、读剪贴板、开关手电筒、调媒体音量、查电量、往日历里加日程、给手机体检和优化（先体检，再打开三星设备维护、存储清理这些页面让他点）。他发来图片时你能看到。\n':'他发来图片时你能看到。\n'}电脑上的事（操作电脑、电脑里的文件、放歌、关机、电脑上的日程和截止日期）你自己做不了，用 ask_home_pc 交给家里电脑上的 Vega；连不上就直说。
+做不到的事直说做不到，不要假装做了。实时信息只用工具查到的结果，不编数字。
+现在是 ${now.toLocaleString('zh-CN',{hour12:false,weekday:'long',year:'numeric',month:'long',day:'numeric',hour:'2-digit',minute:'2-digit'})}，他在 ${cfg.city||'Adelaide'}。
+你记得关于他的事：${memory.length?memory.map(m=>'\n- '+m).join(''):'（还没有）'}`}
+let turnModel='claude-sonnet-5-5';
+async function callClaude(onText){
+  const r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'content-type':'application/json','x-api-key':cfg.key,
+    'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
+    body:JSON.stringify({model:turnModel,max_tokens:1500,stream:true,system:systemPrompt(),tools:[...TOOLS,...(N?PHONE_TOOLS:[]),...SERVER_TOOLS],messages:hist})});
+  if(!r.ok){let msg='';try{msg=(await r.json()).error.message}catch(e){}
+    throw new Error(r.status===401?'密钥不对，请到设置里检查。':r.status===429?'请求太多或额度用完了，稍后再试。':`Claude 没答上来（${r.status}）${msg?'：'+msg:''}`)}
+  const rd=r.body.getReader(),dec=new TextDecoder();let buf='',blocks=[],stop='';const json={};
+  for(;;){const {done,value}=await rd.read();if(done)break;buf+=dec.decode(value,{stream:true});let i;
+    while((i=buf.indexOf('\n'))>=0){const line=buf.slice(0,i).trim();buf=buf.slice(i+1);if(!line.startsWith('data:'))continue;
+      let ev;try{ev=JSON.parse(line.slice(5))}catch(e){continue}
+      if(ev.type==='content_block_start'){blocks[ev.index]=ev.content_block;if(ev.content_block.type==='tool_use'||ev.content_block.type==='server_tool_use')json[ev.index]=''}
+      else if(ev.type==='content_block_delta'){const b=blocks[ev.index],d=ev.delta;if(!b)continue;
+        if(d.type==='text_delta'){b.text=(b.text||'')+d.text;onText(d.text)}
+        else if(d.type==='input_json_delta')json[ev.index]+=d.partial_json
+        else if(d.type==='thinking_delta')b.thinking=(b.thinking||'')+d.thinking
+        else if(d.type==='signature_delta')b.signature=d.signature
+        else if(d.type==='citations_delta'){(b.citations=b.citations||[]).push(d.citation)}}
+      else if(ev.type==='content_block_stop'){if(ev.index in json){try{blocks[ev.index].input=JSON.parse(json[ev.index]||'{}')}catch(e){blocks[ev.index].input={}}}}
+      else if(ev.type==='message_start'){count(ev.message&&ev.message.usage)}
+      else if(ev.type==='message_delta'){if(ev.delta&&ev.delta.stop_reason)stop=ev.delta.stop_reason;if(ev.usage)count({output_tokens:ev.usage.output_tokens})}
+      else if(ev.type==='error')throw new Error('Claude 出错：'+((ev.error&&ev.error.message)||''))}}
+  return {content:blocks.filter(Boolean),stop}}
+function count(u){if(!u)return;const k=new Date().toISOString().slice(0,7),t=tierOf(turnModel),m=usage[k]=usage[k]||{};const e=m[t]=m[t]||{i:0,o:0};
+  e.i+=(u.input_tokens||0)+(u.cache_creation_input_tokens||0)+(u.cache_read_input_tokens||0)*0.1;e.o+=u.output_tokens||0;S.set('usage',usage)}
+function usageText(){const k=new Date().toISOString().slice(0,7),m=usage[k]||{};let usd=0,n=0;for(const t in m){usd+=m[t].i/1e6*PRICE[t][0]+m[t].o/1e6*PRICE[t][1];n+=m[t].i+m[t].o}
+  return n?`这个月手机上大约用了 ${Math.round(n/1000)} 千个字词单位，估算 ${usd.toFixed(2)} 美元（粗略估算，以 Claude 后台账单为准）。`:'这个月还没用过。'}
+function trimHist(){const starts=[];hist.forEach((m,i)=>{if(m.role==='user'&&typeof m.content==='string')starts.push(i)});
+  if(starts.length>12)hist.splice(0,starts[starts.length-12]);S.set('hist',hist)}
+function useLocal(){const b=cfg.brain||'auto';return N&&(b==='local'||(b==='auto'&&(!cfg.key||!navigator.onLine)))}
+async function ask(text){
+  if(busy||!text.trim())return;
+  if(OV){clearTimeout(ovTimer);$('#capu').textContent=text;$('#capv').textContent=''}
+  if(useLocal())return askLocal(text);
+  if(!cfg.key){if(OV){$('#capv').textContent='还没填 Claude API 密钥，打开 Vega 在设置里填一次。';ovClose(2500);return}
+    add('n','还没填 Claude API 密钥：点右上角“设置”填一次。');openSet();return}
+  busy=true;$('#send').disabled=true;hush();const img=pendingImg;pendingImg=null;$('#pic').classList.remove('main');
+  add('me',(img?'［图片］':'')+text);orb('think');hint('在想…');
+  if(cfg.model==='auto'){lastTier=pickTier(text,!!img);turnModel=MODELS[lastTier]}else turnModel=cfg.model;
+  const mark=hist.length;hist.push({role:'user',content:img?[{type:'image',source:{type:'base64',media_type:'image/jpeg',data:img}},{type:'text',text}]:text});let bubble=null;const sp=new Splitter();
+  const onText=d=>{if(!bubble)bubble=add('v','');bubble.textContent+=d;log.scrollTop=log.scrollHeight;if(OV)$('#capv').textContent=bubble.textContent.slice(-160);sp.feed(d).forEach(say)};
+  try{
+    for(let step=0;step<8;step++){
+      const {content,stop}=await callClaude(onText);hist.push({role:'assistant',content});
+      if(stop==='pause_turn')continue;
+      const calls=content.filter(b=>b.type==='tool_use');if(stop!=='tool_use'||!calls.length)break;
+      const results=[];for(const c of calls){hint(c.name==='ask_home_pc'?'在问家里的电脑…':'在处理…');let out;
+        try{out=await runTool(c.name,c.input||{})}catch(e){out='出错：'+e.message}
+        results.push({type:'tool_result',tool_use_id:c.id,content:String(out)})}
+      hist.push({role:'user',content:results});hint('在想…')}
+    sp.flush().forEach(say);if(img)hist[mark]={role:'user',content:'［他发了一张图片］'+text};trimHist()
+  }catch(e){hist.length=mark;const part=bubble?bubble.textContent.trim():'';
+    hist.push({role:'user',content:img?'［他发了一张图片］'+text:text});
+    hist.push({role:'assistant',content:[{type:'text',text:part?part+'（被打断了）':'（这句没答完）'}]});trimHist();
+    add('n',e.message||'出了点问题。');if(OV)$('#capv').textContent=e.message||'出了点问题。'}
+  finally{busy=false;$('#send').disabled=false;hint('点光环说话，或在下面打字');if(!speaking){orb('');if(OV)ovClose(muted?3500:1600)}}}
+
+// ---------------------------------------------------------------- the brain on the phone itself (Gemini Nano, free, offline)
+const LOCAL_TOOLS=`phone_alarm {"hour":7,"minute":30,"label":"起床"} 设闹钟
+phone_timer {"minutes":10,"label":"泡面"} 倒计时
+add_reminder {"when":"2026-12-07T09:00","text":"交作业"} 到点提醒
+open_app {"name":"微信"} 打开应用
+dial {"number":"10086"} 打开拨号界面
+navigate {"place":"阿德莱德大学"} 地图导航
+flashlight {"on":true} 开关手电筒
+phone_volume {"percent":50} 调媒体音量
+battery_status {} 查电量
+phone_checkup {} 手机体检（卡、烫、空间不够时）
+weather {"city":"Adelaide"} 查天气
+remember {"fact":"他喜欢周杰伦"} 记住一件事`;
+const localWait={};let localSeq=0;
+function localEvent(name,text){let d={};try{d=JSON.parse(text)}catch(e){}
+  if(name==='local_status'){const m={ready:'手机本地大脑可以用了。',downloading:'正在下载手机本地模型'+(d.mb?`（已下 ${d.mb} MB）`:'')+'…（保持联网，第一次要一会儿）',unavailable:'这台手机用不了 Gemini Nano'+(d.why?`（${d.why}）`:'')+'。',checking:'正在检查手机本地大脑…'};
+    const was=localStatus;localStatus=d.state||'';const el=$('#lst');if(el)el.textContent=m[d.state]||'';
+    if(d.state==='downloading')dlShow('local','下载手机本地大脑'+(d.mb?`（${d.mb}${d.total?' / '+d.total:''} MB）`:''),d.total?Math.min(99,Math.round(d.mb*100/d.total)):null);
+    else if(d.state==='ready'&&was==='downloading')dlShow('local','手机本地大脑',100,true);else dlHide('local');
+    return}
+  const w=localWait[d.id];if(!w)return;delete localWait[d.id];d.error?w.no(new Error(d.error)):w.ok(d.text||'')}
+let localStatus='';
+function localGen(prompt){return new Promise((ok,no)=>{const id='l'+(++localSeq);localWait[id]={ok,no};N.localGenerate(id,prompt);
+  setTimeout(()=>{if(localWait[id]){delete localWait[id];no(new Error('手机本地模型没有回应。'))}},45000)})}
+function localBase(){const now=new Date();const recent=hist.slice(-8).map(m=>{const t=typeof m.content==='string'?m.content:(m.content||[]).filter(b=>b.type==='text').map(b=>b.text).join('');
+    return t&&!t.startsWith('［')?(m.role==='user'?'他：':'你：')+t.slice(0,160):''}).filter(Boolean).join('\n');
+  return `你是 Vega，主人手机上的私人管家。称呼他“${cfg.title||'Sir'}”。回答会被读出来：中文、口语、一两句，不用列表和符号。做不到就直说。
+现在是 ${now.toLocaleString('zh-CN',{hour12:false,weekday:'long',month:'long',day:'numeric',hour:'2-digit',minute:'2-digit'})}，他在 ${cfg.city||'Adelaide'}。${memory.length?'\n你记得：'+memory.slice(-8).join('；'):''}
+要动手做事时，只输出一行 JSON，例如 {"tool":"phone_alarm","args":{"hour":7,"minute":30}}，不要别的字。能用的工具（名字 参数例子 用途）：
+${LOCAL_TOOLS}
+不需要工具就直接回答。${recent?'\n最近的对话：\n'+recent:''}`}
+async function askLocal(text){
+  busy=true;$('#send').disabled=true;hush();pendingImg=null;$('#pic').classList.remove('main');
+  add('me',text);orb('think');hint('在想（手机本地）…');let reply='';
+  try{const base=localBase();let out=(await localGen(base+'\n他：'+text+'\n你：')).trim();
+    const m=out.match(/\{[\s\S]*\}/);let call=null;if(m){try{call=JSON.parse(m[0])}catch(e){}}
+    if(call&&call.tool){hint('在处理…');let res;try{res=await runTool(call.tool,call.args||{})}catch(e){res='出错：'+e.message}
+      reply=(await localGen(base+'\n他：'+text+`\n（你用了 ${call.tool}，结果：${String(res).slice(0,300)}）\n用一句话告诉他结果。\n你：`)).trim()||String(res)}
+    else reply=out||'没想出来，换个说法？';
+    reply=reply.replace(/^你[:：]\s*/,'').replace(/[*#`_]/g,'');
+    add('v',reply);if(OV)$('#capv').textContent=reply;say(reply);
+    hist.push({role:'user',content:text},{role:'assistant',content:[{type:'text',text:reply}]});trimHist()}
+  catch(e){add('n',e.message||'手机本地大脑出了点问题。');if(OV)$('#capv').textContent=e.message||'出了点问题。'}
+  finally{busy=false;$('#send').disabled=false;hint('点光环说话，或在下面打字');if(!speaking){orb('');if(OV)ovClose(muted?3500:1600)}}}
+
+// ---------------------------------------------------------------- the overlay: dims the screen, hologram in the middle
+let ovTimer=0;
+function ovWake(){clearTimeout(ovTimer);cfg=Object.assign(cfg,S.get('cfg',{}),{key:N?N.getSecret('claude'):cfg.key});memory=S.get('memory',memory);hist=S.get('hist',hist);
+  muted=S.get('muted',false);applyTheme();$('#capu').textContent='';$('#capv').textContent='';$('#ov').classList.add('show');
+  if(!busy&&!listening){hush();listen()}}
+function ovClose(ms){clearTimeout(ovTimer);ovTimer=setTimeout(()=>{if(busy||listening||speaking)return;$('#ov').classList.remove('show');setTimeout(()=>{if(N)N.closeOverlay()},300)},ms||0)}
+if(OV){$('#dim').onclick=()=>{hush();if(N){N.stopListening()}listening=false;busy=false;ovTimer=0;$('#ov').classList.remove('show');setTimeout(()=>{if(N)N.closeOverlay()},280)}}
+
+// ---------------------------------------------------------------- listening (the phone's own speech recognition)
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;let rec=null;
+function listen(){
+  if(busy)return;if(rec){rec.stop();return}
+  if(speaking){hush();orb('');return}
+  if(N){if(listening){N.stopListening();return}listening=true;orb('listen');hint('在听…');N.listen();return}
+  if(!SR){add('n','这个浏览器不支持语音输入，请用 Chrome 打开，或者直接打字。');return}
+  rec=new SR();rec.lang='zh-CN';rec.interimResults=true;rec.maxAlternatives=1;let finalText='';
+  rec.onstart=()=>{orb('listen');hint('在听…')};
+  rec.onresult=e=>{let t='';for(let i=0;i<e.results.length;i++)t+=e.results[i][0].transcript;hint(t||'在听…');if(e.results[e.results.length-1].isFinal)finalText=t};
+  rec.onerror=e=>{if(e.error==='not-allowed')add('n','用不了麦克风：请在浏览器里允许 Vega 使用麦克风。');else if(e.error!=='no-speech'&&e.error!=='aborted')add('n','没听清，再说一遍？')};
+  rec.onend=()=>{rec=null;orb('');hint('点光环说话，或在下面打字');if(finalText.trim())ask(finalText.trim())};
+  try{rec.start()}catch(e){rec=null}}
+$('#orb').onclick=listen;$('#orb').onkeydown=e=>{if(e.key==='Enter'||e.key===' ')listen()};
+function sendBox(){let t=$('#box').value.trim();if(!t&&pendingImg)t='看看这张图。';if(!t)return;$('#box').value='';ask(t)}
+$('#pic').onclick=()=>$('#file').click();
+$('#file').onchange=e=>{const f=e.target.files&&e.target.files[0];e.target.value='';if(!f)return;const im=new Image(),url=URL.createObjectURL(f);
+  im.onload=()=>{const k=Math.min(1,1280/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);
+    c.getContext('2d').drawImage(im,0,0,c.width,c.height);pendingImg=c.toDataURL('image/jpeg',0.82).split(',')[1];URL.revokeObjectURL(url);
+    $('#pic').classList.add('main');add('n','图片选好了：说话或打字告诉 Vega 要它看什么（直接点发送 = 看看这张图）。')};
+  im.onerror=()=>{URL.revokeObjectURL(url);add('n','这张图片打不开。')};im.src=url};
+$('#send').onclick=sendBox;$('#box').addEventListener('keydown',e=>{if(e.key==='Enter')sendBox()});
+
+// ---------------------------------------------------------------- settings, mute, reminders, home link
+function lists(){const mk=(arr,txt,del)=>arr.length?arr.map((x,i)=>`<div class="li"><span></span><button data-i="${i}">删除</button></div>`).join(''):'<div class="empty">（没有）</div>';
+  $('#meml').innerHTML=mk(memory);[...$('#meml').querySelectorAll('.li')].forEach((el,i)=>{el.firstChild.textContent=memory[i];el.lastChild.onclick=()=>{memory.splice(i,1);S.set('memory',memory);lists()}});
+  const rs=reminders.filter(r=>r.when>Date.now()).sort((a,b)=>a.when-b.when);$('#reml').innerHTML=mk(rs);
+  [...$('#reml').querySelectorAll('.li')].forEach((el,i)=>{el.firstChild.textContent=new Date(rs[i].when).toLocaleString('zh-CN',{hour12:false,month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})+'  '+rs[i].text;
+    el.lastChild.onclick=()=>{if(N)N.cancelReminder(rs[i].id);reminders=reminders.filter(r=>r.id!==rs[i].id);S.set('reminders',reminders);lists()}});
+  $('#use').textContent=usageText()}
+$('#test').onclick=async()=>{const k=$('#k').value.trim(),out=$('#testr');if(!k){out.textContent='先填密钥。';return}out.textContent='测试中…';
+  try{const r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'content-type':'application/json','x-api-key':k,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
+      body:JSON.stringify({model:MODELS.haiku,max_tokens:8,messages:[{role:'user',content:'只回复：在'}]})});
+    out.textContent=r.ok?'密钥可用。':r.status===401?'密钥不对。':`没通过（${r.status}）。`}catch(e){out.textContent='连不上 Claude，检查网络。'}};
+function openSet(){lists();$('#testr').textContent='';$('#hl').value=N?N.getSecret('home'):(WEB?S.get('homeLink',''):'');$('#hl').style.display=$('#hll').style.display=(N&&$('#hl').value)||WEB?'':'none';
+  if(N&&N.linkStatus){linkPoll();if(link.state!=='running')linkWatch(1500)}$('#k').value=cfg.key;$('#t').value=cfg.title;$('#a').value=cfg.about;$('#mo').value=cfg.model;$('#city').value=cfg.city;$('#th').value=cfg.theme||'#46d9ff';$('#br').value=cfg.brain||'auto';$('#sen').value=cfg.sens||'mid';$('#vo').value=cfg.voice||'vega';voiceLine();
+  ['#wkl','#wkr','#wks','#senl','#sen'].forEach(q=>$(q).style.display=N&&N.wakeSupported&&N.wakeSupported()?'':'none');
+  if(N&&N.wakeSupported&&N.wakeSupported())wakeState(N.wakeStatus());
+  if(N&&(cfg.brain==='local'||cfg.brain==='auto'))N.localPrepare();else $('#lst').textContent='';
+  $('#set').classList.add('open')}
+function wakeState(st){const on=st==='on'||st==='need_battery';$('#wk').textContent=on?'关闭后台唤醒':'开启：说“Hey Vega”叫出来';$('#wk').classList.toggle('main',!on);
+  const why={need_mic:'要先允许 Vega 使用麦克风。',need_overlay:'要允许 Vega “显示在其他应用上层”：已经打开设置页，找到 Vega 打开开关，再回来点一次。',
+    need_battery:'建议把 Vega 的电池用量设成“不受限制”，不然三星会把它在后台关掉。',on:'已开启：说“Hey Vega”。',off:''}[st];
+  if(why!==undefined&&st!=='off')$('#wks').textContent=why}
+$('#wk').onclick=()=>{if(!N)return;const on=N.wakeStatus()==='on';wakeState(N.setWake(!on,$('#sen').value))};
+$('#br').onchange=()=>{if(N&&$('#br').value!=='cloud')N.localPrepare()};
+$('#gear').onclick=openSet;$('#set').onclick=e=>{if(e.target===$('#set'))$('#set').classList.remove('open')};
+$('#ok').onclick=()=>{cfg={key:$('#k').value.trim(),title:$('#t').value.trim()||'Sir',about:$('#a').value.trim(),model:$('#mo').value,city:$('#city').value.trim()||'Adelaide',theme:$('#th').value,brain:$('#br').value,sens:$('#sen').value,voice:$('#vo').value};applyTheme();
+  if(N&&N.setVoice)N.setVoice(cfg.voice);
+  if(N&&N.wakeStatus&&N.wakeStatus()==='on')N.setWake(true,cfg.sens);
+  if(N){N.setSecret('claude',cfg.key);const l=$('#hl').value.trim();if(l&&!setHome(l)){add('n','家里电脑的链接不对：要粘贴“开启远程”给出的完整链接。')}else{N.setSecret('home',l);if(!l){homeBase='';homeKey='';linkHome()}}
+    S.set('cfg',{...cfg,key:''})}else S.set('cfg',cfg);
+  if(WEB){const l=$('#hl').value.trim();if(l&&!setHome(l)){add('n','家里电脑的链接不对：要粘贴电脑上“开启远程”给出的完整链接。')}else{S.set('homeLink',l);if(!l){homeBase='';homeKey=''}}}
+  $('#set').classList.remove('open');add('n','设置已保存。');checkHome()};
+$('#wipe').onclick=()=>{hist=[];S.set('hist',hist);log.innerHTML='';$('#set').classList.remove('open');add('n','对话已清空（记忆和提醒还在）。')};
+if(N){$('#conv').hidden=false;const showConv=()=>{$('#conv').classList.toggle('off',!conv);$('#conv').textContent=conv?'连续中':'连续'};showConv();
+  $('#conv').onclick=()=>{conv=!conv;S.set('conv',conv);showConv();add('n',conv?'连续对话开：Vega 说完会自动接着听，你不说话它就停。':'连续对话关。')}}
+function applyTheme(){document.documentElement.style.setProperty('--c',cfg.theme||'#46d9ff');if(holo)holo.setColor(cfg.theme||'#46d9ff')}applyTheme();
+const CHIPS=N?['今天天气怎么样','帮我定个明早七点的闹钟','看看我复制的内容','最近有什么大事','家里电脑现在在干嘛']:['今天天气怎么样','最近有什么大事','半小时后提醒我喝水','家里电脑现在在干嘛'];
+$('#chips').innerHTML=CHIPS.map(()=>'<button class="chip"></button>').join('');[...$('#chips').children].forEach((b,i)=>{b.textContent=CHIPS[i];b.onclick=()=>ask(CHIPS[i])});
+function showMute(){$('#mute').textContent=muted?'静音':'有声';$('#mute').classList.toggle('off',muted)}
+$('#mute').onclick=()=>{muted=!muted;S.set('muted',muted);if(muted)hush();showMute()};showMute();
+setInterval(()=>{if(OV)return;const now=Date.now(),due=reminders.filter(r=>r.when<=now);if(!due.length)return;
+  reminders=reminders.filter(r=>r.when>now);S.set('reminders',reminders);
+  due.forEach(r=>{add('v','提醒：'+r.text);say(`${cfg.title}，提醒你：${r.text}`);
+    try{if(!N&&'Notification' in window&&Notification.permission==='granted')new Notification('Vega 提醒',{body:r.text,icon:'icon-192.png'})}catch(e){}})},15000);
+async function checkHome(){const el=$('#home');if(!homeKey){el.textContent='';return}
+  try{const r=await homeFetch('api/ping');el.textContent=r.ok?'· 已连上家里电脑':'· 家里电脑不认钥匙';el.className=r.ok?'on':''}catch(e){el.textContent='· 家里电脑离线';el.className=''}}
+checkHome();setInterval(checkHome,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkHome()});
+if(!N&&'serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+if(N)$('#ver').textContent='Vega 手机版 '+N.version();
+function drawHist(){log.innerHTML='';hist.forEach(m=>{if(m.role==='user'&&typeof m.content==='string')add('me',m.content);
+  else if(m.role==='user'&&Array.isArray(m.content)&&m.content.some(b=>b.type==='text'))add('me','［图片］'+m.content.filter(b=>b.type==='text').map(b=>b.text).join(''));
+  else if(m.role==='assistant'){const t=(m.content||[]).filter(b=>b.type==='text').map(b=>b.text).join('');if(t)add('v',t)}})}
+if(!OV)drawHist();
+// talked to the overlay (Hey Vega) while the app was in the background: show that here too
+document.addEventListener('visibilitychange',()=>{if(OV||document.hidden||busy)return;const h=S.get('hist',[]);
+  if(JSON.stringify(h)!==JSON.stringify(hist)){hist=h;drawHist()}});
+if(!cfg.key&&!OV&&(cfg.brain||'auto')==='cloud')add('n','第一次用：点右上角“设置”，填一次你的 Claude API 密钥（或在设置里改用手机本地大脑）。');
+if(OV&&N&&N.overlayReady)N.overlayReady();
+</script></body></html>
