@@ -175,6 +175,7 @@ function linkPoll(){if(!N||!N.linkStatus)return;try{link=JSON.parse(N.linkStatus
     if(!pcs.some(p=>p.name===pc)&&pcs.length){pc=(pcs.find(p=>p.online)||pcs[0]).name;S.set('linkPC',pc)}linkHome()}
   accLine()}
 function linkHome(){if(!N||!N.linkPort)return;const pc=S.get('linkPC',''),port=N.linkPort();
+  if(pc&&N.alertPC)N.alertPC(pc);
   if(pc&&port&&!N.getSecret('home')){const nb=`http://127.0.0.1:${port}/${pc}/`;if(homeBase!==nb){homeBase=nb;homeKey='account';checkHome()}}}
 function linkWatch(ms){clearInterval(linkTimer);linkPoll();linkTimer=setInterval(linkPoll,ms)}
 function accLine(){const s=$('#acs'),b=$('#acb'),box=$('#pcs');if(!s||!N||!N.linkStatus){if($('#acl'))['#acl','#acs','#acr'].forEach(q=>$(q).style.display='none');return}
