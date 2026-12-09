@@ -90,6 +90,7 @@ body.ov #dl{display:none!important}
 <label id="wkl">后台唤醒</label><div class="row" style="margin-top:0" id="wkr"><button class="b" id="wk">开启：说“Hey Vega”叫出来</button></div><small id="wks"></small>
 <label for="vo">声音</label><select id="vo"><option value="vega">Vega 的声音</option><option value="system">手机自带</option></select><small id="vos"></small>
 <label for="sen" id="senl">唤醒灵敏度</label><select id="sen"><option value="low">低</option><option value="mid">中</option><option value="high">高</option></select>
+<label id="fdl">外卖助手</label><small id="fds"></small><div class="row" style="margin-top:8px" id="fdr"><button class="b" id="fdb">去打开</button></div>
 <label for="city">所在城市</label><input id="city" autocomplete="off">
 <label for="th">光环颜色</label><select id="th"><option value="#46d9ff">星蓝</option><option value="#b48cff">星紫</option><option value="#ffd166">琥珀</option><option value="#5dffb0">极光绿</option><option value="#ff7a8a">绯红</option></select>
 <div class="row"><button class="b" id="wipe">清空对话</button><button class="b main" id="ok">保存</button></div>
@@ -209,12 +210,21 @@ window.vegaNativeEvent=(name,text)=>{
   if(name==='shared_text'){$('#box').value=text.slice(0,4000);add('n','收到你分享来的文字，已放进输入框：直接发送，或先在前面加一句要 Vega 做什么。');$('#box').focus();return}
   if(name==='shared_image'){pendingImg=text;$('#pic').classList.add('main');add('n','收到你分享来的图片：说话或打字告诉 Vega 要它看什么（直接点发送 = 看看这张图）。');return}
   if(name==='assist'){if(!busy&&!listening)listen();return}
-  if(name==='speak_end'){if(--speaking<=0){speaking=0;if(!busy){orb('');if((conv||OV)&&!listening)setTimeout(()=>{if(!busy&&!speaking&&!listening)listen()},350)}}}
+  if(name==='speak_end'){if(--speaking<=0){speaking=0;if(!busy){orb('');if((conv||OV)&&!listening){if(!quietSince)quietSince=Date.now();setTimeout(()=>{if(!busy&&!speaking&&!listening)listen()},350)}}}}
   else if(name==='listen_start'){orb('listen');hint('在听…')}
   else if(name==='listen_partial'){hint(text);if(OV)$('#capu').textContent=text}
-  else if(name==='listen_final'){listening=false;orb('');hint('点光环说话，或在下面打字');if(text&&text.trim())ask(text.trim());else if(OV)ovClose(300)}
-  else if(name==='listen_error'){listening=false;orb('');hint('点光环说话，或在下面打字');if(OV){if(text)$('#capv').textContent=text;ovClose(text?1800:250)}else if(text)add('n',text)}};
-class Splitter{constructor(){this.b=''}feed(d){this.b+=d;const out=[];let m;while((m=this.b.match(/^[\s\S]*?[。！？!?；;\n]+/))){out.push(m[0]);this.b=this.b.slice(m[0].length)}return out}
+  else if(name==='listen_final'){listening=false;orb('');hint('点光环说话，或在下面打字');if(text&&text.trim()){quietSince=0;ask(text.trim())}else if(!keepListening()&&OV)ovClose(300)}
+  else if(name==='listen_error'){listening=false;orb('');hint('点光环说话，或在下面打字');if(!text&&keepListening())return;
+    if(OV){if(text)$('#capv').textContent=text;ovClose(text?1800:250)}else if(text)add('n',text)}};
+// 连续对话: after an answer Vega keeps listening through silence for up to QUIET_MS, then lets go
+let quietSince=0;const QUIET_MS=45000;
+function keepListening(){if(!conv||!quietSince||busy||speaking)return false;if(Date.now()-quietSince>QUIET_MS){quietSince=0;return false}
+  if(OV)$('#capu').textContent='还在听…（说“退下”或点空白处关掉）';hint('还在听…');setTimeout(()=>{if(!busy&&!speaking&&!listening)listen()},300);return true}
+// after an answer in the overlay: in 连续对话 it stays and listens; otherwise it goes after a moment
+function ovIdle(){if(conv){if(!quietSince)quietSince=Date.now();if(!listening&&!speaking)setTimeout(()=>{if(!busy&&!speaking&&!listening)listen()},350)}else ovClose(muted?3500:1600)}
+class Splitter{constructor(){this.b='';this.n=0}   // the first piece may end at a comma: Vega starts talking sooner
+  feed(d){this.b+=d;const out=[];let m;
+    while((m=this.b.match(/^[\s\S]*?[。！？!?；;\n]+/))||(this.n===0&&(m=this.b.match(/^[^。！？!?；;\n]{6,}?[，,：:]/)))){out.push(m[0]);this.b=this.b.slice(m[0].length);this.n++}return out}
   flush(){const r=this.b.trim();this.b='';return r?[r]:[]}}
 
 // ---------------------------------------------------------------- tools that run on the phone
@@ -242,8 +252,37 @@ const S1={type:'string'},PHONE_TOOLS=[
  {name:'share_text',description:'把一段文字通过系统分享面板发到别的应用（微信、备忘录等，他自己选）。',input_schema:{type:'object',properties:{text:S1},required:['text']}},
  {name:'phone_checkup',description:'给手机做个体检：存储剩多少、内存、电池温度和健康、省电模式、动画速度、多久没重启。他说“优化一下手机”“手机好卡”“手机发烫”“空间不够”时先用这个，再根据结果给一两条最有用的建议。',input_schema:{type:'object',properties:{}}},
  {name:'phone_open',description:'打开手机里能清理和优化的页面，让他自己点（安卓不允许应用替他清理别的应用）：device_care（三星的设备维护，有一键优化）、storage（存储清理）、battery（耗电排行）、apps（应用列表，卸载不用的）、data（流量）、display（亮度、刷新率）、developer（开发者选项，调动画速度）。',input_schema:{type:'object',properties:{what:{type:'string',enum:['device_care','storage','battery','apps','data','display','developer']}},required:['what']}}];
+const FOOD_TOOLS=[
+ {name:'food_start',description:'帮他点外卖：打开手机上的外卖 App（Uber Eats、DoorDash、Menulog、美团、饿了么等），返回屏幕内容。app 写 App 名字；不确定他用哪个就留空，会列出他手机上有的。',input_schema:{type:'object',properties:{app:S1}}},
+ {name:'food_screen',description:'看外卖 App 现在的屏幕。[编号] 是能点的东西。',input_schema:{type:'object',properties:{}}},
+ {name:'food_tap',description:'点屏幕上编号为 n 的东西（菜、加号、加入购物车、规格选项、购物车……）。点完返回新屏幕。',input_schema:{type:'object',properties:{n:{type:'integer'}},required:['n']}},
+ {name:'food_type',description:'在编号为 n 的输入框里输入文字（比如搜索框）；search=true 输完按搜索。',input_schema:{type:'object',properties:{n:{type:'integer'},text:S1,search:{type:'boolean'}},required:['n','text']}},
+ {name:'food_scroll',description:'把屏幕往下（down）或往上（up）翻一页，看更多菜或店。',input_schema:{type:'object',properties:{direction:{type:'string',enum:['down','up']}},required:['direction']}},
+ {name:'food_back',description:'按返回键，回到上一页。',input_schema:{type:'object',properties:{}}},
+ {name:'food_done',description:'选完了（或者做不下去了）：结束帮点，屏幕停在购物车。summary 写清楚加了什么、多少钱。',input_schema:{type:'object',properties:{summary:S1}}}];
+let foodOn=false;
+function foodTool(name,a){if(!N||!N.foodRead)return '这个版本还没有外卖助手。';
+  if(name!=='food_start'&&N.foodStopped&&N.foodStopped()){foodOn=false;N.foodDone();return '他按了“停”：马上停下，别再操作，告诉他停在哪一步了。'}
+  if(name==='food_start'){const st=N.foodReady();
+    if(st!=='on'){N.foodSettings();return '外卖助手还没打开，已经帮他打开了“无障碍”设置页。告诉他：在“已安装的应用”里找到“Vega 外卖助手”打开就行；'+
+      '要是开关是灰的点不了，先去 设置 → 应用 → Vega → 右上角三个点 → 允许受限制的设置，再回来打开。打开后再跟你说一次。'}
+    foodOn=true;return N.foodStart(a.app||'')}
+  if(N.foodReady()!=='on'){foodOn=false;return '外卖助手被关掉了（无障碍里的“Vega 外卖助手”）。'}
+  if(name==='food_screen')return N.foodRead();
+  if(name==='food_tap')return N.foodTap(a.n|0);
+  if(name==='food_type')return N.foodType(a.n|0,String(a.text||''),!!a.search);
+  if(name==='food_scroll')return N.foodScroll(a.direction!=='up');
+  if(name==='food_back')return N.foodBack();
+  if(name==='food_done'){foodOn=false;N.foodDone();return '结束了。用一两句话告诉他加了什么、大概多少钱，然后让他自己点去结算、确认地址和付款。'}
+  return null}
+// a long tap-by-tap job sends the screen again and again: keep only the newest screens in the conversation
+function pruneScreens(keep){let seen=0;for(let i=hist.length-1;i>=0;i--){const c=hist[i].content;if(!Array.isArray(c))continue;
+  for(const b of c){if(b.type==='tool_result'&&typeof b.content==='string'&&b.content.includes('【屏幕：')){if(++seen>keep)b.content=b.content.split('【屏幕：')[0]+'（这一步的屏幕内容已省略）'}}}}
 function phoneTool(name,a){const ok=r=>r==='ok';
-  if(name==='phone_alarm'){const r=N.setAlarm(a.hour|0,a.minute|0,a.label||'Vega');return ok(r)?`闹钟设好了：${a.hour}点${String(a.minute|0).padStart(2,'0')}分。`:r}
+  if(name.startsWith('food_'))return foodTool(name,a);
+  if(name==='phone_alarm'){const r=N.setAlarm(a.hour|0,a.minute|0,a.label||'Vega'),hm=`${a.hour}点${String(a.minute|0).padStart(2,'0')}分`;
+    return ok(r)?`闹钟设好了（手机已确认）：${hm}。`:r==='check'?`已经让时钟应用设 ${hm} 的闹钟，但前面还有更早的闹钟，确认不了；时钟的闹钟列表打开了，请他看一眼。`:
+      r==='ui'?`时钟应用没有自动设上，已经打开了它的新建闹钟界面，${hm} 填好了，要他点一下保存。`:r}
   if(name==='phone_timer'){const r=N.setTimer(Math.round((a.minutes||1)*60),a.label||'Vega');return ok(r)?`倒计时 ${a.minutes} 分钟开始了。`:r}
   if(name==='open_app')return N.openApp(a.name||'');
   if(name==='dial'){const r=N.dial(a.number||'');return ok(r)?'拨号界面打开了，号码已填好，等他按拨出。':r}
@@ -306,7 +345,7 @@ function systemPrompt(){const now=new Date();
 - 沉稳可靠，偶尔带一点冷幽默；不奉承，不说空话。结论先说。
 他的话可能是语音识别出来的，会有同音错字，按读音和上下文理解本意。
 你在手机上能做的：聊天、回答问题、联网搜索、查天气、记住关于他的事、设提醒（${N?'到点手机会弹通知，Vega 关着也会响':'只有 Vega 开着时才会响'}）。
-${N?'你还能操作这台手机：设闹钟和倒计时、打开应用、打开拨号和短信界面（拨出和发送要他自己按）、地图导航、打开网页、分享文字、读剪贴板、开关手电筒、调媒体音量、查电量、往日历里加日程、给手机体检和优化（先体检，再打开三星设备维护、存储清理这些页面让他点）。他发来图片时你能看到。\n':'他发来图片时你能看到。\n'}电脑上的事（操作电脑、电脑里的文件、放歌、关机、电脑上的日程和截止日期）你自己做不了，用 ask_home_pc 交给家里电脑上的 Vega；连不上就直说。
+${N&&N.foodRead?'帮他点外卖：用 food_start 打开外卖 App，再用 food_screen / food_tap / food_type / food_scroll / food_back 一步步操作（每步会返回新屏幕）。先说一句你去看看了；他没说清吃什么就按他记忆里的口味挑，或者先问一句。搜店、选菜、选规格、加进购物车，再打开购物车核对菜和总价，然后用 food_done 结束，告诉他加了什么、多少钱，让他自己去结算和付款。结算、下单、付款的按钮你点不了，也别去试；地址、优惠券、登录、验证码都交给他。中途少说话，做完再说。\n':''}${N?'你还能操作这台手机：设闹钟和倒计时、打开应用、打开拨号和短信界面（拨出和发送要他自己按）、地图导航、打开网页、分享文字、读剪贴板、开关手电筒、调媒体音量、查电量、往日历里加日程、给手机体检和优化（先体检，再打开三星设备维护、存储清理这些页面让他点）。他发来图片时你能看到。\n':'他发来图片时你能看到。\n'}电脑上的事（操作电脑、电脑里的文件、放歌、关机、电脑上的日程和截止日期）你自己做不了，用 ask_home_pc 交给家里电脑上的 Vega；连不上就直说。
 做不到的事直说做不到，不要假装做了。实时信息只用工具查到的结果，不编数字。
 现在是 ${now.toLocaleString('zh-CN',{hour12:false,weekday:'long',year:'numeric',month:'long',day:'numeric',hour:'2-digit',minute:'2-digit'})}，他在 ${cfg.city||'Adelaide'}。
 你记得关于他的事：${memory.length?memory.map(m=>'\n- '+m).join(''):'（还没有）'}`}
@@ -314,7 +353,7 @@ let turnModel='claude-sonnet-5-5';
 async function callClaude(onText){
   const r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'content-type':'application/json','x-api-key':cfg.key,
     'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
-    body:JSON.stringify({model:turnModel,max_tokens:1500,stream:true,system:systemPrompt(),tools:[...TOOLS,...(N?PHONE_TOOLS:[]),...SERVER_TOOLS],messages:hist})});
+    body:JSON.stringify({model:turnModel,max_tokens:1500,stream:true,system:systemPrompt(),tools:[...TOOLS,...(N?PHONE_TOOLS:[]),...(N&&N.foodRead?FOOD_TOOLS:[]),...SERVER_TOOLS],messages:hist})});
   if(!r.ok){let msg='';try{msg=(await r.json()).error.message}catch(e){}
     throw new Error(r.status===401?'密钥不对，请到设置里检查。':r.status===429?'请求太多或额度用完了，稍后再试。':`Claude 没答上来（${r.status}）${msg?'：'+msg:''}`)}
   const rd=r.body.getReader(),dec=new TextDecoder();let buf='',blocks=[],stop='';const json={};
@@ -342,7 +381,8 @@ function trimHist(){const starts=[];hist.forEach((m,i)=>{if(m.role==='user'&&typ
 function useLocal(){const b=cfg.brain||'auto';return N&&(b==='local'||(b==='auto'&&(!cfg.key||!navigator.onLine)))}
 async function ask(text){
   if(busy||!text.trim())return;
-  if(OV){clearTimeout(ovTimer);$('#capu').textContent=text;$('#capv').textContent=''}
+  if(OV){clearTimeout(ovTimer);$('#capu').textContent=text;$('#capv').textContent='';
+    if(/^(退下|没事了|没事|就这样|好了谢谢|谢谢就这样|再见|拜拜|关掉吧?)[。！!，,]?$/.test(text.trim())){quietSince=0;hush();ovClose(150);return}}
   if(useLocal())return askLocal(text);
   if(!cfg.key){if(OV){$('#capv').textContent='还没填 Claude API 密钥，打开 Vega 在设置里填一次。';ovClose(2500);return}
     add('n','还没填 Claude API 密钥：点右上角“设置”填一次。');openSet();return}
@@ -352,20 +392,22 @@ async function ask(text){
   const mark=hist.length;hist.push({role:'user',content:img?[{type:'image',source:{type:'base64',media_type:'image/jpeg',data:img}},{type:'text',text}]:text});let bubble=null;const sp=new Splitter();
   const onText=d=>{if(!bubble)bubble=add('v','');bubble.textContent+=d;log.scrollTop=log.scrollHeight;if(OV)$('#capv').textContent=bubble.textContent.slice(-160);sp.feed(d).forEach(say)};
   try{
-    for(let step=0;step<8;step++){
+    for(let step=0;step<(foodOn?60:8);step++){
+      if(foodOn)pruneScreens(2);
       const {content,stop}=await callClaude(onText);hist.push({role:'assistant',content});
       if(stop==='pause_turn')continue;
       const calls=content.filter(b=>b.type==='tool_use');if(stop!=='tool_use'||!calls.length)break;
-      const results=[];for(const c of calls){hint(c.name==='ask_home_pc'?'在问家里的电脑…':'在处理…');let out;
+      const results=[];for(const c of calls){hint(c.name==='ask_home_pc'?'在问家里的电脑…':c.name.startsWith('food_')?'在帮你点外卖…':'在处理…');let out;
         try{out=await runTool(c.name,c.input||{})}catch(e){out='出错：'+e.message}
         results.push({type:'tool_result',tool_use_id:c.id,content:String(out)})}
       hist.push({role:'user',content:results});hint('在想…')}
-    sp.flush().forEach(say);if(img)hist[mark]={role:'user',content:'［他发了一张图片］'+text};trimHist()
+    sp.flush().forEach(say);if(img)hist[mark]={role:'user',content:'［他发了一张图片］'+text};pruneScreens(0);trimHist()
   }catch(e){hist.length=mark;const part=bubble?bubble.textContent.trim():'';
     hist.push({role:'user',content:img?'［他发了一张图片］'+text:text});
     hist.push({role:'assistant',content:[{type:'text',text:part?part+'（被打断了）':'（这句没答完）'}]});trimHist();
     add('n',e.message||'出了点问题。');if(OV)$('#capv').textContent=e.message||'出了点问题。'}
-  finally{busy=false;$('#send').disabled=false;hint('点光环说话，或在下面打字');if(!speaking){orb('');if(OV)ovClose(muted?3500:1600)}}}
+  finally{if(foodOn){foodOn=false;if(N&&N.foodDone)N.foodDone()}
+    busy=false;$('#send').disabled=false;hint('点光环说话，或在下面打字');if(!speaking){orb('');if(OV)ovIdle()}}}
 
 // ---------------------------------------------------------------- the brain on the phone itself (Gemini Nano, free, offline)
 const LOCAL_TOOLS=`phone_alarm {"hour":7,"minute":30,"label":"起床"} 设闹钟
@@ -410,11 +452,11 @@ async function askLocal(text){
     add('v',reply);if(OV)$('#capv').textContent=reply;say(reply);
     hist.push({role:'user',content:text},{role:'assistant',content:[{type:'text',text:reply}]});trimHist()}
   catch(e){add('n',e.message||'手机本地大脑出了点问题。');if(OV)$('#capv').textContent=e.message||'出了点问题。'}
-  finally{busy=false;$('#send').disabled=false;hint('点光环说话，或在下面打字');if(!speaking){orb('');if(OV)ovClose(muted?3500:1600)}}}
+  finally{busy=false;$('#send').disabled=false;hint('点光环说话，或在下面打字');if(!speaking){orb('');if(OV)ovIdle()}}}
 
 // ---------------------------------------------------------------- the overlay: dims the screen, hologram in the middle
 let ovTimer=0;
-function ovWake(){clearTimeout(ovTimer);cfg=Object.assign(cfg,S.get('cfg',{}),{key:N?N.getSecret('claude'):cfg.key});memory=S.get('memory',memory);hist=S.get('hist',hist);
+function ovWake(){clearTimeout(ovTimer);cfg=Object.assign(cfg,S.get('cfg',{}),{key:N?N.getSecret('claude'):cfg.key});memory=S.get('memory',memory);hist=S.get('hist',hist);conv=S.get('conv',false);quietSince=0;
   muted=S.get('muted',false);applyTheme();$('#capu').textContent='';$('#capv').textContent='';$('#ov').classList.add('show');
   if(!busy&&!listening){hush();listen()}}
 function ovClose(ms){clearTimeout(ovTimer);ovTimer=setTimeout(()=>{if(busy||listening||speaking)return;$('#ov').classList.remove('show');setTimeout(()=>{if(N)N.closeOverlay()},300)},ms||0)}
@@ -454,7 +496,13 @@ $('#test').onclick=async()=>{const k=$('#k').value.trim(),out=$('#testr');if(!k)
   try{const r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'content-type':'application/json','x-api-key':k,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
       body:JSON.stringify({model:MODELS.haiku,max_tokens:8,messages:[{role:'user',content:'只回复：在'}]})});
     out.textContent=r.ok?'密钥可用。':r.status===401?'密钥不对。':`没通过（${r.status}）。`}catch(e){out.textContent='连不上 Claude，检查网络。'}};
-function openSet(){lists();$('#testr').textContent='';$('#hl').value=N?N.getSecret('home'):(WEB?S.get('homeLink',''):'');$('#hl').style.display=$('#hll').style.display=(N&&$('#hl').value)||WEB?'':'none';
+function fdLine(){const s=$('#fds');if(!N||!N.foodReady){['#fdl','#fds','#fdr'].forEach(q=>$(q).style.display='none');return}
+  const on=N.foodReady()==='on';s.textContent=on?'已打开：跟 Vega 说“帮我点个麦当劳”就行。它只能选菜、加购物车，付款永远是你自己点。':
+    '打开后，Vega 能在外卖 App 里帮你搜、选菜、加购物车（付款你自己来）。在“无障碍 → 已安装的应用”里打开“Vega 外卖助手”；开关是灰的就先去 设置 → 应用 → Vega → 右上角三个点 → 允许受限制的设置。';
+  $('#fdr').style.display=on?'none':''}
+if(N&&N.foodSettings)$('#fdb').onclick=()=>N.foodSettings();
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&$('#set').classList.contains('open'))fdLine()});
+function openSet(){fdLine();lists();$('#testr').textContent='';$('#hl').value=N?N.getSecret('home'):(WEB?S.get('homeLink',''):'');$('#hl').style.display=$('#hll').style.display=(N&&$('#hl').value)||WEB?'':'none';
   if(N&&N.linkStatus){linkPoll();if(link.state!=='running')linkWatch(1500)}$('#k').value=cfg.key;$('#t').value=cfg.title;$('#a').value=cfg.about;$('#mo').value=cfg.model;$('#city').value=cfg.city;$('#th').value=cfg.theme||'#46d9ff';$('#br').value=cfg.brain||'auto';$('#sen').value=cfg.sens||'mid';$('#vo').value=cfg.voice||'vega';voiceLine();
   ['#wkl','#wkr','#wks','#senl','#sen'].forEach(q=>$(q).style.display=N&&N.wakeSupported&&N.wakeSupported()?'':'none');
   if(N&&N.wakeSupported&&N.wakeSupported())wakeState(N.wakeStatus());
