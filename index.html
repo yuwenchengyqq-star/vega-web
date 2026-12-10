@@ -54,6 +54,11 @@ body.ov #ov{display:block}
 #capu,#capv{max-width:86vw;text-align:center;text-shadow:0 1px 8px #000}
 #capu{color:#b9c9dc;font-size:15px;min-height:22px;margin-top:6px}
 #capv{color:#f2fbff;font-size:18px;line-height:1.5;margin-top:8px;max-height:30vh;overflow:hidden}
+/* the floating window, event to event: while he talks his words are the thing; once Vega answers, his line steps
+   back (smaller, dimmer), the ring eases back a little, and the answer rises into the place of attention */
+#ovh{transition:transform var(--spring-t) var(--spring)}#capu{transition:transform var(--spring-t) var(--spring),opacity .3s;transform-origin:50% 100%}
+#capv{transition:opacity .3s,transform var(--spring-t) var(--spring)}
+#ovc.ans #ovh{transform:scale(.92)}#ovc.ans #capu{transform:scale(.86);opacity:.6}#ovc:not(.ans) #capv{opacity:0;transform:translateY(10px)}
 #hint{text-align:center;color:var(--dim);font-size:13.5px;min-height:20px;margin-bottom:4px}#ht{display:inline-block}
 #log{flex:1;overflow-y:auto;padding:6px 14px 12px;display:flex;flex-direction:column;gap:10px}
 .m{max-width:86%;padding:10px 14px;border-radius:16px;white-space:pre-wrap;word-break:break-word;animation:msgIn var(--spring-t) var(--spring) both;transform-origin:0 100%}
@@ -226,6 +231,7 @@ function morph(from,name,update){if(!VT||!from||!from.isConnected||document.hidd
   from.style.viewTransitionName=name;let to=null;
   const vt=document.startViewTransition(()=>{from.style.viewTransitionName='';to=update();if(to&&to.style){to.style.viewTransitionName=name;to.classList.add('morphed')}});
   morphing=vt;vt.finished.finally(()=>{if(to&&to.style)to.style.viewTransitionName='';if(morphing===vt)morphing=null})}
+new MutationObserver(()=>{$('#ovc').classList.toggle('ans',!!$('#capv').textContent.trim())}).observe($('#capv'),{childList:true,characterData:true,subtree:true});
 function chatMode(){document.body.classList.toggle('chat',!OV&&log.children.length>0)}
 let fromEl=null;
 const OV=new URLSearchParams(location.search).has('overlay');      // the copy that comes up over other apps
