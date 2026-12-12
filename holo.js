@@ -29,7 +29,12 @@ class Holo {
     const c = [(v >> 16) & 255, (v >> 8) & 255, v & 255], mix = k => c.map(x => Math.round(x + (255 - x) * k));
     this.core = c; this.ringC = mix(.45); this.accent = mix(.85);
   }
-  start() { if (this.running) return; this.running = true; const f = now => { if (!this.running) return; try { this.frame(now); } catch (e) {} requestAnimationFrame(f); }; requestAnimationFrame(f); }
+  // full frame rate while it listens, thinks or talks (and a moment after); resting, half the frames — the motion is
+  // timed by the clock so it moves the same, it just costs the battery half as much
+  start() { if (this.running) return; this.running = true; const f = now => { if (!this.running) return;
+    if (this.state !== 'idle' || this.level > 0.02) this.active = now;
+    if (now - (this.active || 0) < 2500 || now - (this.drawn || 0) > 30) { this.drawn = now; try { this.frame(now); } catch (e) {} }
+    requestAnimationFrame(f); }; requestAnimationFrame(f); }
   stop() { this.running = false; }
   // where a point of a tilted disc lands (x, y on screen, z = depth -1..1)
   static tilt(px, py, D, t, spin) {

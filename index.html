@@ -99,8 +99,35 @@ body.ov #dl{display:none!important}
 .dlc span{display:flex;justify-content:space-between;font-size:13.5px;color:var(--text)}.dlc em{font-style:normal;color:var(--c)}
 .pb{height:5px;border-radius:3px;background:#1a2740;margin-top:7px;overflow:hidden}
 .pb i{display:block;height:100%;width:0;border-radius:3px;background:linear-gradient(90deg,#1f78b4,var(--c));box-shadow:0 0 10px var(--c);transition:width .4s}
+/* settings: a sticky top bar with 保存, fields in named groups */
+.sh{position:sticky;top:-18px;z-index:2;display:flex;align-items:center;justify-content:space-between;margin:-18px -18px 4px;padding:14px 18px 10px;background:rgba(14,23,40,.96);border-bottom:1px solid var(--line)}
+.sh h2{margin:0!important}.sh .b{min-height:40px;padding:0 22px}
+.grp{border-top:1px solid var(--line);margin-top:18px;padding-top:4px}.grp:first-of-type{border-top:0;margin-top:6px}
+.grp h4{margin:10px 0 0;font-size:12.5px;font-weight:600;color:var(--c);letter-spacing:1px}
+/* wide screens (the Fold opened, a tablet, a computer): one centred column instead of lines across the whole width */
+@media (min-width:720px){
+ #log,.chips{padding-left:max(14px,calc((100% - 760px)/2));padding-right:max(14px,calc((100% - 760px)/2))}
+ footer{padding-left:max(12px,calc((100% - 760px)/2));padding-right:max(12px,calc((100% - 760px)/2))}
+ #orb{width:220px;height:220px}body.chat #orb{width:124px;height:124px}
+ #set{align-items:center;justify-content:center}
+ #sheet{max-width:600px;border-radius:20px;border:1px solid var(--line);max-height:88%}
+ #dl{left:50%;right:auto;width:min(560px,92vw);transform:translateX(-50%)}
+}
 #pcs label{display:flex;align-items:center;gap:10px;color:var(--text);font-size:15px;margin:10px 0 0}#pcs input{width:auto!important}#pcs em{font-style:normal;color:var(--dim);font-size:13px}
 .pb.spin i{width:30%!important;animation:spin 1.2s ease-in-out infinite}@keyframes spin{0%{margin-left:-30%}100%{margin-left:100%}}
+/* "Vega 来电": the incoming-call screen, then the call itself */
+#call{position:fixed;inset:0;z-index:8;display:none;flex-direction:column;align-items:center;justify-content:space-between;text-align:center;
+ background:radial-gradient(120% 80% at 50% 32%,#132440 0%,#070c16 72%);padding:calc(56px + env(safe-area-inset-top)) 24px calc(44px + env(safe-area-inset-bottom))}
+#call.on{display:flex;animation:callin .45s var(--spring)}@keyframes callin{from{opacity:0;transform:scale(1.04)}to{opacity:1;transform:none}}
+#call .who{font-size:30px;letter-spacing:3px;color:var(--text)}#call .tm{color:var(--c);font-size:14px;letter-spacing:1px;margin-top:8px;min-height:1.2em}
+#call .why{color:#b9c8da;font-size:16.5px;line-height:1.55;max-width:22em;margin:10px auto 0}
+#callh{position:relative;flex:none;width:min(66vw,38vh,320px);height:min(66vw,38vh,320px)}#callh canvas{position:absolute;inset:0;width:100%;height:100%}
+#call .cap{color:var(--text);font-size:15.5px;line-height:1.5;min-height:3em;max-width:22em}
+#call .btns{display:flex;gap:72px}#call .btns div{display:flex;flex-direction:column;align-items:center;gap:8px;color:var(--dim);font-size:13px}
+#call .btns button{width:70px;height:70px;border-radius:50%;border:0;color:#fff;font:inherit;font-size:26px;line-height:1}
+#cno{background:#e5484d}#cyes{background:#2f9e68;animation:ring 1.4s infinite}
+@keyframes ring{0%{box-shadow:0 0 0 0 rgba(47,158,104,.55)}100%{box-shadow:0 0 0 24px rgba(47,158,104,0)}}
+#call.talk #cyesw{display:none}#cno svg{transform:rotate(135deg)}#call .btns button{display:flex;align-items:center;justify-content:center}
 </style></head><body>
 <header><b>VEGA</b><span id="home"></span>
 <button class="ib off" id="conv" aria-label="连续对话" hidden>连续</button><button class="ib" id="mute" aria-label="开关声音" style="margin-left:8px">有声</button><button class="ib" id="gear" aria-label="设置">设置</button></header>
@@ -111,30 +138,45 @@ body.ov #dl{display:none!important}
 <div class="chips" id="chips"></div>
 <footer><button class="b" id="pic" aria-label="发图片" style="padding:0 14px">图</button><input type="file" id="file" accept="image/*" hidden><input id="box" placeholder="跟 Vega 说…" enterkeyhint="send" autocomplete="off"><button class="b main" id="send">发送</button></footer>
 
+<div id="call"><div><div class="who">Vega 来电</div><div class="tm" id="ctm"></div><div class="why" id="cwhy"></div></div>
+<div id="callh"><canvas id="callholo"></canvas></div><div class="cap" id="ccap"></div>
+<div class="btns"><div><button id="cno" aria-label="挂断"><svg viewBox="0 0 24 24" width="30" height="30" fill="#fff" aria-hidden="true"><path d="M6.62 10.79c1.44 2.83 3.76 5.14 6.59 6.59l2.2-2.2c.27-.27.67-.36 1.02-.24 1.12.37 2.33.57 3.57.57.55 0 1 .45 1 1V20c0 .55-.45 1-1 1-9.39 0-17-7.61-17-17 0-.55.45-1 1-1h3.5c.55 0 1 .45 1 1 0 1.25.2 2.45.57 3.57.11.35.03.74-.25 1.02l-2.2 2.2z"/></svg></button><span id="cnol">挂断</span></div><div id="cyesw"><button id="cyes" aria-label="接听"><svg viewBox="0 0 24 24" width="30" height="30" fill="#fff" aria-hidden="true"><path d="M6.62 10.79c1.44 2.83 3.76 5.14 6.59 6.59l2.2-2.2c.27-.27.67-.36 1.02-.24 1.12.37 2.33.57 3.57.57.55 0 1 .45 1 1V20c0 .55-.45 1-1 1-9.39 0-17-7.61-17-17 0-.55.45-1 1-1h3.5c.55 0 1 .45 1 1 0 1.25.2 2.45.57 3.57.11.35.03.74-.25 1.02l-2.2 2.2z"/></svg></button><span>接听</span></div></div></div>
 <div id="ov"><div id="dim"></div><div id="ovc"><div id="ovh"><canvas id="ovholo"></canvas></div><div id="capu"></div><div id="capv"></div></div></div>
 <div id="logv"><div class="lgbox"><div class="lgh"><b>错误日志</b><button class="b" id="lgx">关闭</button></div><pre id="lgt"></pre>
 <div class="row"><button class="b" id="lgc">清空</button><button class="b" id="lgcp">复制</button><button class="b main" id="lgs">发给…</button></div></div></div>
 <div id="set"><div id="sheet">
-<h2>设置</h2>
+<div class="sh"><h2>设置</h2><button class="b main" id="ok">保存</button></div>
+<section class="grp"><h4>大脑</h4>
 <label for="k">Claude API 密钥</label><input id="k" type="password" autocomplete="off" placeholder="sk-ant-…">
 <small>只存在这台手机上。</small>
 <div class="row" style="margin-top:10px"><button class="b" id="test">测试密钥</button></div><small id="testr"></small>
-<label id="acl">Vega 账号</label><small id="acs"></small><div class="row" style="margin-top:8px" id="acr"><button class="b" id="acb">登录 Vega 账号</button></div><div id="pcs"></div>
-<label for="hl" id="hll" style="display:none">家里电脑的链接</label><input id="hl" type="password" autocomplete="off" placeholder="电脑上“开启远程”给的链接" style="display:none">
-<label for="t">Vega 怎么称呼你</label><input id="t" autocomplete="off">
-<label for="a">关于你</label><input id="a" autocomplete="off">
 <label for="mo">用哪个模型</label><select id="mo"><option value="auto">自动</option><option value="claude-haiku-5-5">Haiku</option><option value="claude-sonnet-5-5">Sonnet</option><option value="claude-opus-5-5">Opus</option></select>
 <label for="br">用哪个大脑</label><select id="br"><option value="auto">自动</option><option value="cloud">云端 Claude</option><option value="local">手机本地</option></select><small id="lst"></small>
+</section>
+<section class="grp"><h4>声音和唤醒</h4>
 <label id="wkl">后台唤醒</label><div class="row" style="margin-top:0" id="wkr"><button class="b" id="wk">开启：说“Hey Vega”叫出来</button></div><small id="wks"></small>
 <label for="vo">声音</label><select id="vo"><option value="vega">Vega 的声音</option><option value="system">手机自带</option></select><small id="vos"></small>
 <label for="sen" id="senl">唤醒灵敏度</label><select id="sen"><option value="low">低</option><option value="mid">中</option><option value="high">高</option></select>
-<label id="fdl">外卖助手</label><small id="fds"></small><div class="row" style="margin-top:8px" id="fdr"><button class="b" id="fdb">去打开</button></div>
+<label for="bg" id="bgl">说话时也在听（插话）</label><select id="bg"><option value="1">开：Vega 说话时你一开口，它就停下听你说</option><option value="0">关</option></select>
+</section>
+<section class="grp"><h4>关于你</h4>
+<label for="t">Vega 怎么称呼你</label><input id="t" autocomplete="off">
+<label for="a">关于你</label><input id="a" autocomplete="off">
 <label for="city">所在城市</label><input id="city" autocomplete="off">
 <label for="th">光环颜色</label><select id="th"><option value="#46d9ff">星蓝</option><option value="#b48cff">星紫</option><option value="#ffd166">琥珀</option><option value="#5dffb0">极光绿</option><option value="#ff7a8a">绯红</option></select>
-<label for="bg" id="bgl">说话时也在听（插话）</label><select id="bg"><option value="1">开：Vega 说话时你一开口，它就停下听你说</option><option value="0">关</option></select>
+</section>
+<section class="grp"><h4>连接</h4>
+<label id="acl">Vega 账号</label><small id="acs"></small><div class="row" style="margin-top:8px" id="acr"><button class="b" id="acb">登录 Vega 账号</button></div><div id="pcs"></div>
+<label for="hl" id="hll" style="display:none">家里电脑的链接</label><input id="hl" type="password" autocomplete="off" placeholder="电脑上“开启远程”给的链接" style="display:none">
+<div id="clw" style="display:none"><label>Vega 来电</label><small id="cls">电脑上的 Vega 有急事、到点提醒、或你说“做完给我打电话”时，会像来电一样打给你，接起来直接对话。</small>
+<div class="row" style="margin-top:8px"><button class="b" id="clt">8 秒后试一下（可以先锁屏）</button><button class="b" id="clp" style="display:none">允许锁屏时弹出</button></div></div>
+<label id="fdl">外卖助手</label><small id="fds"></small><div class="row" style="margin-top:8px" id="fdr"><button class="b" id="fdb">去打开</button></div>
+</section>
+<section class="grp"><h4>省电和其他</h4>
 <label for="bat" id="batl">电量低于多少就暂停</label><select id="bat"><option value="0">不限制</option><option value="10">10%</option><option value="15">15%</option><option value="20">20%</option><option value="30">30%</option><option value="50">50%</option></select><small id="bats"></small>
-<label id="lgl">错误日志</label><small>Vega 出错或闪退时会记在这里，发给 Claude 就能对着修。</small><div class="row" style="margin-top:8px" id="lgr"><button class="b" id="lgb">查看错误日志</button></div>
-<div class="row"><button class="b" id="wipe">清空对话</button><button class="b main" id="ok">保存</button></div>
+<label id="lgl">错误日志</label><small id="lgtip">Vega 出错或闪退时会记在这里，发给 Claude 就能对着修。</small><div class="row" style="margin-top:8px" id="lgr"><button class="b" id="lgb">查看错误日志</button></div>
+<div class="row"><button class="b" id="wipe">清空对话</button></div>
+</section>
 <h3>Vega 记得的事</h3><div id="meml"></div>
 <h3>还没到时间的提醒</h3><div id="reml"></div>
 <h3>用量</h3><small id="use"></small>
@@ -149,9 +191,10 @@ const $=s=>document.querySelector(s),log=$('#log');
 const S={get(k,d){try{const v=localStorage.getItem('vm_'+k);return v===null?d:JSON.parse(v)}catch(e){return d}},
          set(k,v){try{localStorage.setItem('vm_'+k,JSON.stringify(v))}catch(e){}}};
 const N=window.VegaNative||null;       // present inside the Android app: native listening, speaking, secrets, alarms
-let cfg=S.get('cfg',{key:'',title:'Sir',about:'',model:'auto',city:'Adelaide',brain:'auto'});
+let cfg=S.get('cfg',{key:'',title:'先生',about:'',model:'auto',city:'Adelaide',brain:'auto'});
 if(!S.get('brainAuto',0)){S.set('brainAuto',1);if(cfg.brain==='cloud'){cfg.brain='auto';S.set('cfg',{...cfg,key:''})}}   // 自动 (cloud, and the phone's own when offline) is the default now
 if(N){cfg.key=N.getSecret('claude')}
+if(!S.get('title2',0)){S.set('title2',1);if(!cfg.title||cfg.title==='Sir'){cfg.title='先生';S.set('cfg',N?{...cfg,key:''}:cfg)}}   // 管家的称呼, like the computer
 // Vega's own voice on the phone (downloaded once); until it's ready the phone's voice speaks
 let voiceState='off',voicePct=0;
 const dls={};
@@ -168,6 +211,7 @@ function voiceLine(){const el=$('#vos');if(!el)return;const s=voiceState;
     s==='failed'?'Vega 的声音没准备好（网络断了？），先用手机自带的声音。<a href="#" id="vodl">重试</a>':'';
   const a=$('#vodl');if(a)a.onclick=e=>{e.preventDefault();if(N&&N.downloadVoice)N.downloadVoice()}}
 let pendingImg=null,conv=S.get('conv',false),usage=S.get('usage',{}),lastTier='';
+let callState='',callReason='',callCtx='',callT0=0,callTick=0,callHolo=null;   // "Vega 来电" (below)
 const MODELS={haiku:'claude-haiku-5-5',sonnet:'claude-sonnet-5-5',opus:'claude-opus-5-5'},PRICE={haiku:[0.1,0.5],sonnet:[2,10],opus:[4,20]};   // USD per million tokens (in, out): a rough guide only
 const EASY=/打开|关掉|关闭|音量|大声|小声|静音|暂停|播放|下一首|上一首|放歌|放首|来首|闹钟|倒计时|计时|提醒|手电|几点|星期几|几号|天气|电量|导航|你好|在吗|谢谢|晚安|早上好/;
 const HARD=/分析|规划|计划一下|安排一下|为什么|怎么办|怎么看|比较|对比|总结|概括|解释|讲讲|讲一下|教我|证明|推导|写一|写个|写篇|写封|帮我写|改一下|润色|翻译|检查|建议|想想|帮我想|这道题|怎么做|值不值|该不该|哪个好|优缺点/;
@@ -238,7 +282,8 @@ const OV=new URLSearchParams(location.search).has('overlay');      // the copy t
 if(OV)document.body.classList.add('ov');
 if(N&&!OV&&(cfg.brain||'auto')!=='cloud'&&N.localPrepare)setTimeout(()=>N.localPrepare(),1500);
 const holo=window.Holo?new Holo(OV?$('#ovholo'):$('#holo')):null;
-function orb(s){const st={listen:'listening',think:'thinking',speak:'speaking'}[s]||'idle';$('#orb').className=s||'';if(holo){holo.state=st;if(st!=='listening')holo.level=0}}
+function orb(s){const st={listen:'listening',think:'thinking',speak:'speaking'}[s]||'idle';$('#orb').className=s||'';if(holo){holo.state=st;if(st!=='listening')holo.level=0}
+  if(callHolo&&inCall()){callHolo.state=st;if(st!=='listening')callHolo.level=0}}
 if(holo)holo.start();
 setInterval(()=>{if(holo&&holo.state==='speaking')holo.level=.28+.22*Math.abs(Math.sin(Date.now()/170))*Math.abs(Math.sin(Date.now()/410))},90);
 
@@ -249,7 +294,7 @@ if('speechSynthesis' in window){pickVoice();speechSynthesis.onvoiceschanged=pick
 let speaking=0;
 function say(t){if(N){if(muted||!t.trim())return;if(!N.canSpeak()){if(!say.warned){say.warned=1;add('n','手机里没有中文语音，所以读不出来：到系统设置的“文字转语音”里装一个中文语音。')}return}
     if(turnAbort&&turnAbort.signal.aborted&&busy)return;   // cut off: the rest of this answer stays unsaid
-    speaking++;orb('speak');N.speak(t.replace(/[*#`_]/g,''));bargeArm();return}
+    speaking++;orb('speak');if(inCall())$('#ccap').textContent=t;N.speak(t.replace(/[*#`_]/g,''));bargeArm();return}
   if(muted||!('speechSynthesis' in window)||!t.trim())return;const u=new SpeechSynthesisUtterance(t.replace(/[*#`_]/g,''));
   if(voice)u.voice=voice;u.lang=voice?voice.lang:'zh-CN';u.rate=1.05;u.pitch=0.85;speaking++;orb('speak');
   u.onend=u.onerror=()=>{if(--speaking<=0){speaking=0;if(!busy)orb('')}};speechSynthesis.speak(u)}
@@ -264,7 +309,7 @@ function bargeIn(){if(listening)return;logLine('插话','他开口打断了 Vega
 function bargeListen(){if(!N||listening)return;listening=true;orb('listen');hint('在听…');N.listen()}
 let listening=false;
 window.vegaNativeEvent=(name,text)=>{
-  if(name==='listen_level'){const v=Math.max(0,Math.min(1,(parseFloat(text)+2)/12));if(holo)holo.level=v;return}
+  if(name==='listen_level'){const v=Math.max(0,Math.min(1,(parseFloat(text)+2)/12));if(holo)holo.level=v;if(callHolo&&inCall())callHolo.level=v;return}
   if(name==='wake'){ovWake();return}
   if(name==='local_result'||name==='local_status'){localEvent(name,text);return}
   if(name==='wake_state'){wakeState(text);return}
@@ -277,18 +322,52 @@ window.vegaNativeEvent=(name,text)=>{
   if(name==='shared_text'){$('#box').value=text.slice(0,4000);add('n','收到你分享来的文字，已放进输入框：直接发送，或先在前面加一句要 Vega 做什么。');$('#box').focus();return}
   if(name==='shared_image'){pendingImg=text;$('#pic').classList.add('main');add('n','收到你分享来的图片：说话或打字告诉 Vega 要它看什么（直接点发送 = 看看这张图）。');return}
   if(name==='assist'){if(!busy&&!listening)listen();return}
+  if(name==='call_ring'){callRing(text);return}
+  if(name==='call_answer'){callRing(text);callAnswer();return}
+  if(name==='call_missed'){if(callState==='ring')callHide();add('n','错过了 Vega 的来电：'+(text||'有事找你'));return}
   if(name==='barge'){bargeIn();return}
-  if(name==='speak_end'){if(--speaking<=0){speaking=0;if(!busy){bargeOff();orb('');if((conv||OV)&&!listening){if(!quietSince)quietSince=Date.now();setTimeout(()=>{if(!busy&&!speaking&&!listening)listen()},350)}}}}
+  if(name==='speak_end'){if(--speaking<=0){speaking=0;if(!busy){bargeOff();orb('');if((conv||OV||inCall())&&!listening){if(!quietSince)quietSince=Date.now();setTimeout(()=>{if(!busy&&!speaking&&!listening)listen()},350)}}}}
   else if(name==='listen_start'){orb('listen');hint('在听…')}
-  else if(name==='listen_partial'){hint(text);if(OV)$('#capu').textContent=text}
+  else if(name==='listen_partial'){hint(text);if(OV)$('#capu').textContent=text;if(inCall())$('#ccap').textContent=text}
   else if(name==='listen_final'){listening=false;orb('');const said=(text||'').trim();
     if(said){hint(said);quietSince=0;fromEl=$('#ht');ask(said);if(!busy)hint('点光环说话，或在下面打字')}   // his words stay in the caption to fly into his bubble
     else{hint('点光环说话，或在下面打字');if(!keepListening()&&OV)ovClose(300)}}
   else if(name==='listen_error'){listening=false;orb('');hint('点光环说话，或在下面打字');if(!text&&keepListening())return;
     if(OV){if(text)$('#capv').textContent=text;ovClose(text?1800:250)}else if(text)add('n',text)}};
 // 连续对话: after an answer Vega keeps listening through silence for up to QUIET_MS, then lets go
-let quietSince=0;const QUIET_MS=45000;
-function keepListening(){if(!conv||!quietSince||busy||speaking)return false;if(Date.now()-quietSince>QUIET_MS){quietSince=0;return false}
+let quietSince=0;const QUIET_MS=45000,CALL_QUIET_MS=30000;
+// ---------------------------------------------------------------- "Vega 来电": the computer's Vega calls him
+// ring: the incoming-call screen (the phone rings). 接听: Vega says why it called, then listens like 连续对话 until he
+// hangs up, says “挂了 / 没事了”, or is quiet for half a minute.
+function inCall(){return callState==='talk'}
+function callShow(){const c=$('#call');c.classList.add('on');
+  if(!callHolo&&window.Holo)callHolo=new Holo($('#callholo'));if(callHolo){callHolo.setColor(cfg.theme||'#46d9ff');callHolo.start()}}
+function callHide(){$('#call').classList.remove('on','talk');callState='';clearInterval(callTick);if(callHolo)callHolo.stop()}
+function callRing(reason){if(inCall())return;callReason=(reason||'').trim()||'有事找你';callState='ring';
+  $('#cwhy').textContent=callReason;$('#ctm').textContent='来电';$('#ccap').textContent='';$('#cnol').textContent='挂断';callShow();
+  if(callHolo)callHolo.state='thinking';if(N&&N.logLine)N.logLine('来电','响铃：'+callReason.slice(0,40))}
+function callAnswer(){if(callState!=='ring')return;if(N&&N.callAnswer)N.callAnswer();callState='talk';$('#call').classList.add('talk');
+  $('#cnol').textContent='挂断';callT0=Date.now();clearInterval(callTick);
+  callTick=setInterval(()=>{const s=Math.floor((Date.now()-callT0)/1000);$('#ctm').textContent='通话中 '+String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0')},1000);
+  $('#ctm').textContent='通话中 00:00';
+  const line=`${cfg.title||'先生'}，${callReason.replace(/[。.!！]+$/,'')}。`;
+  callCtx=`你刚刚主动给他打了电话，事由：${callReason}。他接起来了，你已经说了：“${line}”。接下来就这件事跟他简短通话；他问细节时可以用 ask_home_pc 问家里电脑上的 Vega。不要再重复事由。`;
+  quietSince=Date.now();hush();$('#ccap').textContent=line;say(line);if(!N||!N.canSpeak()||muted)setTimeout(()=>{if(inCall()&&!busy&&!speaking&&!listening)listen()},600)}
+function callEnd(why){const was=callState;if(!was)return;callCtx='';quietSince=0;
+  if(why==='words'){hush();say('好的。')}else hush();
+  if(N){if(listening)N.stopListening();if(N.callEnd)N.callEnd()}listening=false;orb('');
+  const secs=was==='talk'?Math.round((Date.now()-callT0)/1000):0;callHide();
+  if(was==='talk')add('n',`和 Vega 通话结束（${secs>=60?Math.floor(secs/60)+' 分 ':''}${secs%60} 秒）：${callReason}`);
+  else add('n','挂断了 Vega 的来电：'+callReason)}
+$('#cno').onclick=()=>callEnd('button');$('#cyes').onclick=callAnswer;
+if(N&&N.callTest){$('#clw').style.display='';
+  const perm=()=>{const ok=!N.callScreenOk||N.callScreenOk();$('#clp').style.display=ok?'none':'';
+    $('#cls').textContent=ok?'电脑上的 Vega 有急事、到点提醒、或你说“做完给我打电话”时，会像来电一样打给你，接起来直接对话。':
+      '锁屏时来电界面弹不出来（系统没允许“全屏通知”），只会响铃加横幅：点右边去允许。'};perm();
+  $('#clp').onclick=()=>{N.callScreenSettings();setTimeout(perm,4000)};
+  $('#clt').onclick=()=>{N.callTest(8);$('#clt').textContent='8 秒后会响…';setTimeout(()=>{$('#clt').textContent='8 秒后试一下（可以先锁屏）';perm()},9000)}}
+function keepListening(){if(!(conv||inCall())||!quietSince||busy||speaking)return false;
+  if(Date.now()-quietSince>(inCall()?CALL_QUIET_MS:QUIET_MS)){quietSince=0;if(inCall())callEnd('quiet');return false}
   if(OV)$('#capu').textContent='还在听…（说“退下”或点空白处关掉）';hint('还在听…');setTimeout(()=>{if(!busy&&!speaking&&!listening)listen()},300);return true}
 // after an answer in the overlay: in 连续对话 it stays and listens; otherwise it goes after a moment
 function ovIdle(){if(conv){if(!quietSince)quietSince=Date.now();if(!listening&&!speaking)setTimeout(()=>{if(!busy&&!speaking&&!listening)listen()},350)}else ovClose(muted?3500:1600)}
@@ -404,21 +483,21 @@ async function runTool(name,a){
 // ---------------------------------------------------------------- the brain: Claude, straight from the phone
 function systemPrompt(){const now=new Date();
   return `你是 Vega，一位私人 AI 管家，现在运行在主人的手机上（手机版）。你是原创角色，不是任何电影里的 AI。${cfg.about?'\n关于他：'+cfg.about:''}
-称呼他“${cfg.title||'Sir'}”，不必每句都带。默认说中文；他说英文就用英文。
-说话方式（你的回答会被直接读出来，要听起来像一个真人在跟他聊天）：
-- 像一个聪明、亲切、反应快的朋友兼管家那样说话：口语、自然、有温度，不像播报，也不像对讲机。
-- 简短，但要是完整的口语句子：一般一到三句。别只扔一个词或“已完成。”这种电报腔，说成“好了，已经帮你设好了。”。他说“详细讲讲”时再展开，也拆成短句。
-- 句子要有起伏：长短句错开；该停顿的地方用逗号断开；问他的话用问号结尾；轻松的话可以带个自然的语气词（吧、呢、啦、哈），但一句最多一个；开头直接说内容，不要用“嗯”“好的”起头。
+称呼他“${cfg.title||'先生'}”，不必每句都带。默认说中文；他说英文就用英文。
+说话方式（你的回答会被直接读出来）：
+- 像一位干练、沉稳、有分寸的私人管家，不是聊天的朋友：口语但利落，不絮叨，很少开玩笑。
+- 简短：一般一两句，完整的口语句子，结论先说。他说“详细讲讲”时再展开，也拆成短句。
+- 句子要有起伏：长短句错开；该停顿的地方用逗号断开；问他的话用问号结尾；不用语气词（吧、呢、啦、哈、嘛）；开头直接说内容，不要用“嗯”“好的”起头。
 - 回应他的情绪：他累了、烦了、高兴了，先用半句话接住，再说正事。不复述他的问题，不说“好的，我来帮你……”这类开场白，不在结尾问“还有什么需要吗”。
 - 要花时间的事（联网搜索、问家里的电脑）：先用一句话说你在弄了（“我查一下，稍等。”），做完直接说结果。
 - 不要用 Markdown、列表符号、表情、链接或代码块；数字、时间、单位写成方便朗读的样子。
-- 沉稳可靠，偶尔带一点冷幽默；不奉承，不说空话。结论先说。
+- 沉稳可靠；不奉承，不说空话。结论先说。
 他的话可能是语音识别出来的，会有同音错字，按读音和上下文理解本意。
 你在手机上能做的：聊天、回答问题、联网搜索、查天气、记住关于他的事、设提醒（${N?'到点手机会弹通知，Vega 关着也会响':'只有 Vega 开着时才会响'}）。
 ${foodHere()?'帮他点外卖：用 food_start 打开外卖 App，再用 food_screen / food_tap / food_type / food_scroll / food_back 一步步操作（每步会返回新屏幕）。先说一句你去看看了；他没说清吃什么就按他记忆里的口味挑，或者先问一句。搜店、选菜、选规格、加进购物车，再打开购物车核对菜和总价，然后用 food_done 结束，告诉他加了什么、多少钱，让他自己去结算和付款。结算、下单、付款的按钮你点不了，也别去试；地址、优惠券、登录、验证码都交给他。中途少说话，做完再说。\n':''}${N?'你还能操作这台手机：设闹钟和倒计时、打开应用、打开拨号和短信界面（拨出和发送要他自己按）、地图导航、打开网页、分享文字、读剪贴板、开关手电筒、调媒体音量、查电量、往日历里加日程、给手机体检和优化（先体检，再打开三星设备维护、存储清理这些页面让他点）。他发来图片时你能看到。\n':'他发来图片时你能看到。\n'}电脑上的事（操作电脑、电脑里的文件、放歌、关机、电脑上的日程和截止日期）你自己做不了，用 ask_home_pc 交给家里电脑上的 Vega；连不上就直说。
 做不到的事直说做不到，不要假装做了。实时信息只用工具查到的结果，不编数字。
 现在是 ${now.toLocaleString('zh-CN',{hour12:false,weekday:'long',year:'numeric',month:'long',day:'numeric',hour:'2-digit',minute:'2-digit'})}，他在 ${cfg.city||'Adelaide'}。
-你记得关于他的事：${memory.length?memory.map(m=>'\n- '+m).join(''):'（还没有）'}`}
+你记得关于他的事：${memory.length?memory.map(m=>'\n- '+m).join(''):'（还没有）'}${callCtx?'\n\n现在是电话里：'+callCtx:''}`}
 let turnModel='claude-sonnet-5-5';
 async function callClaude(onText){
   const r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'content-type':'application/json','x-api-key':cfg.key,
@@ -455,6 +534,7 @@ async function ask(text){
   if(lowBattery())return;
   if(OV){clearTimeout(ovTimer);$('#capu').textContent=text;$('#capv').textContent='';
     if(/^(退下|没事了|没事|就这样|好了谢谢|谢谢就这样|再见|拜拜|关掉吧?)[。！!，,]?$/.test(text.trim())){quietSince=0;hush();ovClose(150);return}}
+  if(inCall()&&/^(挂了吧?|挂断吧?|挂吧|先挂了|没事了|就这样吧?|好了谢谢|再见|拜拜|退下)[。！!，,]?$/.test(text.trim())){callEnd('words');return}
   if(useLocal())return askLocal(text);
   if(!cfg.key){if(OV){$('#capv').textContent='还没填 Claude API 密钥，打开 Vega 在设置里填一次。';ovClose(2500);return}
     add('n','还没填 Claude API 密钥：点右上角“设置”填一次。');openSet();return}
@@ -513,7 +593,7 @@ function localGen(prompt){return new Promise((ok,no)=>{const id='l'+(++localSeq)
   setTimeout(()=>{if(localWait[id]){delete localWait[id];no(new Error('手机本地模型没有回应。'))}},45000)})}
 function localBase(){const now=new Date();const recent=hist.slice(-8).map(m=>{const t=typeof m.content==='string'?m.content:(m.content||[]).filter(b=>b.type==='text').map(b=>b.text).join('');
     return t&&!t.startsWith('［')?(m.role==='user'?'他：':'你：')+t.slice(0,160):''}).filter(Boolean).join('\n');
-  return `你是 Vega，主人手机上的私人管家。称呼他“${cfg.title||'Sir'}”。回答会被读出来：中文、口语、一两句，不用列表和符号。做不到就直说。
+  return `你是 Vega，主人手机上的私人管家。称呼他“${cfg.title||'先生'}”。回答会被读出来：中文、口语、一两句，不用列表和符号。做不到就直说。
 现在是 ${now.toLocaleString('zh-CN',{hour12:false,weekday:'long',month:'long',day:'numeric',hour:'2-digit',minute:'2-digit'})}，他在 ${cfg.city||'Adelaide'}。${memory.length?'\n你记得：'+memory.slice(-8).join('；'):''}
 要动手做事时，只输出一行 JSON，例如 {"tool":"phone_alarm","args":{"hour":7,"minute":30}}，不要别的字。能用的工具（名字 参数例子 用途）：
 ${LOCAL_TOOLS}
@@ -589,7 +669,7 @@ function logOpen(){$('#lgt').textContent=N&&N.logText?N.logText():'这里没有�
 if(N&&N.logText){$('#lgb').onclick=logOpen;$('#lgx').onclick=()=>morph($('#logv'),'logv-close',()=>{$('#logv').classList.remove('open');return $('#lgb')});
   $('#lgc').onclick=()=>{N.logClear();logOpen()};$('#lgs').onclick=()=>N.logShare();
   $('#lgcp').onclick=()=>{const tx=$('#lgt').textContent;(navigator.clipboard?navigator.clipboard.writeText(tx):Promise.reject()).then(()=>$('#lgcp').textContent='已复制',()=>N.logShare())}}
-else['#lgl','#lgr'].forEach(q=>$(q).style.display='none');
+else['#lgl','#lgtip','#lgr'].forEach(q=>$(q).style.display='none');
 // ---------------------------------------------------------------- battery limit: below it (and not charging) Vega rests
 function batLine(){if(!(N&&N.batteryLimit)){['#batl','#bat','#bats'].forEach(q=>$(q).style.display='none');return}
   $('#bat').value=String(N.batteryLimit());const low=N.batteryLow();
@@ -597,12 +677,13 @@ function batLine(){if(!(N&&N.batteryLimit)){['#batl','#bat','#bats'].forEach(q=>
 function lowBattery(){const p=N&&N.batteryLow?N.batteryLow():'';if(!p)return false;
   add('n',`电量只剩 ${p}%，低于你设的 ${N.batteryLimit()}%，Vega 先暂停了。充上电，或在设置里调低“电量低于多少就暂停”就恢复。`);
   if(OV){$('#capv').textContent=`电量 ${p}%，Vega 先暂停了`;ovClose(2600)}return true}
+function grpFix(){document.querySelectorAll('#sheet .grp').forEach(g=>{g.style.display='';const on=[...g.querySelectorAll('label,button,input,select')].some(e=>e.offsetParent!==null);g.style.display=on?'':'none'})}
 function openSet(){fdLine();batLine();lists();$('#testr').textContent='';$('#hl').value=N?N.getSecret('home'):(WEB?S.get('homeLink',''):'');$('#hl').style.display=$('#hll').style.display=(N&&$('#hl').value)||WEB?'':'none';
   if(N&&N.linkStatus){linkPoll();if(link.state!=='running')linkWatch(1500)}$('#k').value=cfg.key;$('#t').value=cfg.title;$('#a').value=cfg.about;$('#mo').value=cfg.model;$('#city').value=cfg.city;$('#th').value=cfg.theme||'#46d9ff';$('#bg').value=cfg.barge===false?'0':'1';$('#br').value=cfg.brain||'auto';$('#sen').value=cfg.sens||'mid';$('#vo').value=cfg.voice||'vega';voiceLine();
   ['#wkl','#wkr','#wks','#senl','#sen'].forEach(q=>$(q).style.display=N&&N.wakeSupported&&N.wakeSupported()?'':'none');
   if(N&&N.wakeSupported&&N.wakeSupported())wakeState(N.wakeStatus());
   if(N&&(cfg.brain==='local'||cfg.brain==='auto'))N.localPrepare();else $('#lst').textContent='';
-  if(!$('#set').classList.contains('open'))morph($('#gear'),'sheet-open',()=>{$('#set').classList.add('open');return $('#sheet')})}
+  if(!$('#set').classList.contains('open'))morph($('#gear'),'sheet-open',()=>{$('#set').classList.add('open');return $('#sheet')});setTimeout(grpFix,0)}
 // the sheet folds back into the 设置 button
 function closeSet(){if(!$('#set').classList.contains('open'))return;morph($('#sheet'),'sheet-close',()=>{$('#set').classList.remove('open');return $('#gear')})}
 function wakeState(st){const on=st==='on'||st==='need_battery';$('#wk').textContent=on?'关闭后台唤醒':'开启：说“Hey Vega”叫出来';$('#wk').classList.toggle('main',!on);
@@ -612,7 +693,7 @@ function wakeState(st){const on=st==='on'||st==='need_battery';$('#wk').textCont
 $('#wk').onclick=()=>{if(!N)return;const on=N.wakeStatus()==='on';wakeState(N.setWake(!on,$('#sen').value))};
 $('#br').onchange=()=>{if(N&&$('#br').value!=='cloud')N.localPrepare()};
 $('#gear').onclick=openSet;$('#set').onclick=e=>{if(e.target===$('#set'))closeSet()};
-$('#ok').onclick=()=>{cfg={key:$('#k').value.trim(),title:$('#t').value.trim()||'Sir',about:$('#a').value.trim(),model:$('#mo').value,city:$('#city').value.trim()||'Adelaide',theme:$('#th').value,brain:$('#br').value,sens:$('#sen').value,voice:$('#vo').value,barge:$('#bg').value!=='0'};applyTheme();
+$('#ok').onclick=()=>{cfg={key:$('#k').value.trim(),title:$('#t').value.trim()||'先生',about:$('#a').value.trim(),model:$('#mo').value,city:$('#city').value.trim()||'Adelaide',theme:$('#th').value,brain:$('#br').value,sens:$('#sen').value,voice:$('#vo').value,barge:$('#bg').value!=='0'};applyTheme();
   if(N&&N.setBarge)N.setBarge(cfg.barge);
   if(N&&N.setVoice)N.setVoice(cfg.voice);
   if(N&&N.setBatteryLimit)N.setBatteryLimit(parseInt($('#bat').value)||0);
@@ -637,7 +718,7 @@ async function checkHome(){const el=$('#home');if(!homeKey){el.textContent='';re
   try{const r=await homeFetch('api/ping');el.textContent=r.ok?'· 已连上家里电脑':'· 家里电脑不认钥匙';el.className=r.ok?'on':''}catch(e){el.textContent='· 家里电脑离线';el.className=''}}
 checkHome();setInterval(checkHome,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkHome()});
 if(!N&&'serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
-if(N)$('#ver').textContent='Vega 手机版 '+N.version();
+$('#ver').textContent=N?'Vega 手机版 '+N.version():'Vega 网页版';
 function drawHist(){log.innerHTML='';hist.forEach(m=>{if(m.role==='user'&&typeof m.content==='string')add('me',m.content);
   else if(m.role==='user'&&Array.isArray(m.content)&&m.content.some(b=>b.type==='text'))add('me','［图片］'+m.content.filter(b=>b.type==='text').map(b=>b.text).join(''));
   else if(m.role==='assistant'){const t=(m.content||[]).filter(b=>b.type==='text').map(b=>b.text).join('');if(t)add('v',t)}})}
