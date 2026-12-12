@@ -148,7 +148,7 @@ body.ov #dl{display:none!important}
 <div class="sh"><h2>设置</h2><button class="b main" id="ok">保存</button></div>
 <section class="grp"><h4>大脑</h4>
 <label for="k">Claude API 密钥</label><input id="k" type="password" autocomplete="off" placeholder="sk-ant-…">
-<small>只存在这台手机上。</small>
+<small>只存在这台手机上；登录了同一个 Vega 账号的话，会自动用电脑上的密钥。</small>
 <div class="row" style="margin-top:10px"><button class="b" id="test">测试密钥</button></div><small id="testr"></small>
 <label for="mo">用哪个模型</label><select id="mo"><option value="auto">自动</option><option value="claude-haiku-5-5">Haiku</option><option value="claude-sonnet-5-5">Sonnet</option><option value="claude-opus-5-5">Opus</option></select>
 <label for="br">用哪个大脑</label><select id="br"><option value="auto">自动</option><option value="cloud">云端 Claude</option><option value="local">手机本地</option></select><small id="lst"></small>
@@ -715,7 +715,13 @@ setInterval(()=>{if(OV)return;const now=Date.now(),due=reminders.filter(r=>r.whe
   due.forEach(r=>{add('v','提醒：'+r.text);say(`${cfg.title}，提醒你：${r.text}`);
     try{if(!N&&'Notification' in window&&Notification.permission==='granted')new Notification('Vega 提醒',{body:r.text,icon:'icon-192.png'})}catch(e){}})},15000);
 async function checkHome(){const el=$('#home');if(!homeKey){el.textContent='';return}
-  try{const r=await homeFetch('api/ping');el.textContent=r.ok?'· 已连上家里电脑':'· 家里电脑不认钥匙';el.className=r.ok?'on':''}catch(e){el.textContent='· 家里电脑离线';el.className=''}}
+  try{const r=await homeFetch('api/ping');el.textContent=r.ok?'· 已连上家里电脑':'· 家里电脑不认钥匙';el.className=r.ok?'on':'';if(r.ok)syncKey()}catch(e){el.textContent='· 家里电脑离线';el.className=''}}
+// same Vega account as the computer: the Claude key comes from there, so he only ever types it once (on the computer)
+async function syncKey(){if(!homeKey)return;try{const r=await homeFetch('api/secret');if(!r.ok)return;const d=await r.json();const k=String(d.claude||'').trim();
+  if(!/^sk-ant-[\w-]{20,}$/.test(k)||k===cfg.key)return;
+  const first=!cfg.key;cfg.key=k;if(N)N.setSecret('claude',k);else S.set('cfg',cfg);
+  if($('#set').classList.contains('open'))$('#k').value=k;
+  add('n',first?'Claude 密钥已从电脑同步过来，不用再填。':'电脑上的 Claude 密钥换了，这边也跟着换好了。')}catch(e){}}
 checkHome();setInterval(checkHome,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkHome()});
 if(!N&&'serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 $('#ver').textContent=N?'Vega 手机版 '+N.version():'Vega 网页版';
