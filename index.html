@@ -155,6 +155,7 @@ body.ov #dl{display:none!important}
 </section>
 <section class="grp"><h4>声音和唤醒</h4>
 <label id="wkl">后台唤醒</label><div class="row" style="margin-top:0" id="wkr"><button class="b" id="wk">开启：说“Hey Vega”叫出来</button></div><small id="wks"></small>
+<label for="fb" id="fbl">悬浮球</label><select id="fb"><option value="off">关</option><option value="edge">开：停在屏幕边上</option><option value="fly">开：会自己飞来飞去</option></select><small id="fbs"></small>
 <label for="vo">声音</label><select id="vo"><option value="vega">Vega 的声音</option><option value="system">手机自带</option></select><small id="vos"></small>
 <label for="sen" id="senl">唤醒灵敏度</label><select id="sen"><option value="low">低</option><option value="mid">中</option><option value="high">高</option></select>
 <label for="bg" id="bgl">说话时也在听（插话）</label><select id="bg"><option value="1">开：Vega 说话时你一开口，它就停下听你说</option><option value="0">关</option></select>
@@ -682,6 +683,7 @@ function openSet(){fdLine();batLine();lists();$('#testr').textContent='';$('#hl'
   if(N&&N.linkStatus){linkPoll();if(link.state!=='running')linkWatch(1500)}$('#k').value=cfg.key;$('#t').value=cfg.title;$('#a').value=cfg.about;$('#mo').value=cfg.model;$('#city').value=cfg.city;$('#th').value=cfg.theme||'#46d9ff';$('#bg').value=cfg.barge===false?'0':'1';$('#br').value=cfg.brain||'auto';$('#sen').value=cfg.sens||'mid';$('#vo').value=cfg.voice||'vega';voiceLine();
   ['#wkl','#wkr','#wks','#senl','#sen'].forEach(q=>$(q).style.display=N&&N.wakeSupported&&N.wakeSupported()?'':'none');
   if(N&&N.wakeSupported&&N.wakeSupported())wakeState(N.wakeStatus());
+  fbInit();
   if(N&&(cfg.brain==='local'||cfg.brain==='auto'))N.localPrepare();else $('#lst').textContent='';
   if(!$('#set').classList.contains('open'))morph($('#gear'),'sheet-open',()=>{$('#set').classList.add('open');return $('#sheet')});setTimeout(grpFix,0)}
 // the sheet folds back into the 设置 button
@@ -690,6 +692,11 @@ function wakeState(st){const on=st==='on'||st==='need_battery';$('#wk').textCont
   const why={need_mic:'要先允许 Vega 使用麦克风。',need_overlay:'要允许 Vega “显示在其他应用上层”：已经打开设置页，找到 Vega 打开开关，再回来点一次。',
     need_battery:'建议把 Vega 的电池用量设成“不受限制”，不然三星会把它在后台关掉。',on:'已开启：说“Hey Vega”。',off:''}[st];
   if(why!==undefined&&st!=='off')$('#wks').textContent=why}
+// the floating ball over other apps: tap = talk, long press = open Vega, drag = move (it lands on the nearer edge)
+const FBTIP='点它就跟 Vega 说话，长按打开 Vega，拖到哪边就停在哪边。';
+function fbInit(){const ok=!!(N&&N.setBubble);['#fbl','#fb','#fbs'].forEach(s=>$(s).style.display=ok?'':'none');if(!ok)return;$('#fb').value=N.bubbleMode();$('#fbs').textContent=FBTIP}
+$('#fb').onchange=()=>{if(!N||!N.setBubble)return;const r=N.setBubble($('#fb').value,cfg.theme||'#46d9ff');
+  $('#fbs').textContent=r==='need_overlay'?'要允许 Vega “显示在其他应用上层”：已经打开设置页，打开开关后回来再选一次。':FBTIP;if(r!=='on')$('#fb').value='off'};
 $('#wk').onclick=()=>{if(!N)return;const on=N.wakeStatus()==='on';wakeState(N.setWake(!on,$('#sen').value))};
 $('#br').onchange=()=>{if(N&&$('#br').value!=='cloud')N.localPrepare()};
 $('#gear').onclick=openSet;$('#set').onclick=e=>{if(e.target===$('#set'))closeSet()};
@@ -705,7 +712,7 @@ $('#ok').onclick=()=>{cfg={key:$('#k').value.trim(),title:$('#t').value.trim()||
 $('#wipe').onclick=()=>{hist=[];S.set('hist',hist);log.innerHTML='';closeSet();chatMode();add('n','对话已清空（记忆和提醒还在）。');setTimeout(()=>{log.innerHTML='';chatMode()},2500)};
 if(N){$('#conv').hidden=false;const showConv=()=>{$('#conv').classList.toggle('off',!conv);$('#conv').textContent=conv?'连续中':'连续'};showConv();
   $('#conv').onclick=()=>{conv=!conv;S.set('conv',conv);showConv();add('n',conv?'连续对话开：Vega 说完会自动接着听，你不说话它就停。':'连续对话关。')}}
-function applyTheme(){document.documentElement.style.setProperty('--c',cfg.theme||'#46d9ff');if(holo)holo.setColor(cfg.theme||'#46d9ff')}applyTheme();
+function applyTheme(){document.documentElement.style.setProperty('--c',cfg.theme||'#46d9ff');if(holo)holo.setColor(cfg.theme||'#46d9ff');if(N&&N.bubbleColor)N.bubbleColor(cfg.theme||'#46d9ff')}applyTheme();
 const CHIPS=N?['今天天气怎么样','帮我定个明早七点的闹钟','看看我复制的内容','最近有什么大事','家里电脑现在在干嘛']:['今天天气怎么样','最近有什么大事','半小时后提醒我喝水','家里电脑现在在干嘛'];
 $('#chips').innerHTML=CHIPS.map(()=>'<button class="chip"></button>').join('');[...$('#chips').children].forEach((b,i)=>{b.textContent=CHIPS[i];b.onclick=()=>{fromEl=b;ask(CHIPS[i])}});
 function showMute(){$('#mute').textContent=muted?'静音':'有声';$('#mute').classList.toggle('off',muted)}
