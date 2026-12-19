@@ -24,6 +24,58 @@ class Holo {
     this.sparks = []; let s = 7; const rnd = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
     for (let i = 0; i < 10; i++) this.sparks.push([70 + rnd() * 42, .4 + rnd() * .6, -.8 + rnd() * 1.6, rnd() * 6.28, (.25 + rnd() * .65) * (rnd() < .5 ? -1 : 1)]);
   }
+  // 字符画: the same hologram, redrawn entirely out of characters (like the PC)
+  setLook(name) { this.look = name === '字符画' ? 'glyph' : 'line'; }
+  static glyphSet() {
+    if (Holo._gs) return Holo._gs;
+    const cs = '!"#$%&()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[]^_abcdefghijklmnopqrstuvwxyz{|}~';
+    const c = document.createElement('canvas'); c.width = 12; c.height = 20; const x = c.getContext('2d', {willReadFrequently: true});
+    x.font = '18px monospace'; x.textAlign = 'center'; x.textBaseline = 'middle';
+    const ink = [];
+    for (const ch of cs) { x.clearRect(0, 0, 12, 20); x.fillStyle = '#fff'; x.fillText(ch, 6, 10);
+      const d = x.getImageData(0, 0, 12, 20).data; let s = 0; for (let i = 3; i < d.length; i += 4) s += d[i]; ink.push([s, ch]); }
+    const order = ink.filter(a => a[0] > 0).sort((a, b) => a[0] - b[0]).map(a => a[1]);
+    const LV = 10, V = 6, table = [[]];                     // table[level][variant]
+    for (let lv = 1; lv < LV; lv++) { const lo = Math.floor((lv - 1) / (LV - 1) * order.length), hi = Math.max(lo + 1, Math.floor(lv / (LV - 1) * order.length));
+      const row = []; for (let v = 0; v < V; v++) row.push(order[lo + v % (hi - lo)]); table.push(row); }
+    const seed = []; let r = 7; for (let i = 0; i < 4096; i++) { r = (r * 16807) % 2147483647; seed.push(r / 2147483647); }
+    return (Holo._gs = {table, LV, V, seed, lines: ['-', '\\', '|', '/']});
+  }
+  _toGlyphs(W, H) {
+    const o = this.off, ow = o.width, oh = o.height, cw = 6, ch = 10, gw = Math.floor(ow / cw), gh = Math.floor(oh / ch);
+    const d = this.offCtx.getImageData(0, 0, ow, oh).data, G = Holo.glyphSet(), t = (performance.now() - this.t0) / 1000;
+    const g = this.ctx; g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, W, H);
+    const sx = W / ow, sy = H / oh, ox = (ow - gw * cw) / 2, oy = (oh - gh * ch) / 2;
+    g.font = `${Math.max(6, Math.round(ch * sy * .95))}px ui-monospace, "Roboto Mono", "Droid Sans Mono", monospace`;
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    for (let cy = 0; cy < gh; cy++) for (let cx = 0; cx < gw; cx++) {
+      let tot = 0, pk = 0, mx = 0, my = 0, sxx = 0, syy = 0, sxy = 0, cr = 0, cg = 0, cb = 0;
+      for (let yy = 0; yy < ch; yy++) {
+        let i = ((oy + cy * ch + yy) * ow + ox + cx * cw) * 4;
+        for (let xx = 0; xx < cw; xx++, i += 4) {
+          const a = d[i + 3]; if (!a) continue;
+          const r = d[i] * a / 255, gg = d[i + 1] * a / 255, b = d[i + 2] * a / 255, l = Math.max(r, gg, b);
+          tot += l; if (l > pk) pk = l; mx += l * xx; my += l * yy; sxx += l * xx * xx; syy += l * yy * yy; sxy += l * xx * yy;
+          if (r > cr) cr = r; if (gg > cg) cg = gg; if (b > cb) cb = b;
+        }
+      }
+      if (pk <= 14) continue;
+      mx /= tot; my /= tot; const vxx = sxx / tot - mx * mx, vyy = syy / tot - my * my, vxy = sxy / tot - mx * my;
+      const aniso = Math.hypot(vxx - vyy, 2 * vxy) / (vxx + vyy + 1e-3), mL = tot / (cw * ch) / 255, pL = pk / 255;
+      let chr, strength;
+      if (aniso > .5 && mL < .45 * pL && pL > .22) {          // a thin line through the cell: - \ | / along it
+        const k = ((Math.round(0.5 * Math.atan2(2 * vxy, vxx - vyy) / (Math.PI / 4)) % 4) + 4) % 4;
+        chr = G.lines[k]; strength = pL;
+      } else {                                                 // glow: lighter . : - to denser # @
+        const L = Math.min(1, mL * 2.4) ** .75, lv = Math.min(G.LV - 1, Math.max(1, Math.floor(L * (G.LV - 1)) + 1));
+        const n = cy * gw + cx, sd = G.seed[n % 4096];
+        chr = G.table[lv][(Math.floor(sd * 50 + t * (.15 + sd * 1.45)) + Math.floor(sd * 997)) % G.V]; strength = L;
+      }
+      const m = Math.max(cr, cg, cb, 1), b = Math.min(1, .55 + .65 * strength) * 255 / m;
+      g.fillStyle = `rgb(${cr * b | 0},${cg * b | 0},${cb * b | 0})`;
+      g.fillText(chr, (ox + cx * cw + cw / 2) * sx, (oy + cy * ch + ch / 2) * sy);
+    }
+  }
   setColor(hex) {
     const m = /^#?([0-9a-f]{6})$/i.exec(hex || ''); const v = m ? parseInt(m[1], 16) : 0x46d9ff;
     const c = [(v >> 16) & 255, (v >> 8) & 255, v & 255], mix = k => c.map(x => Math.round(x + (255 - x) * k));
@@ -48,6 +100,13 @@ class Holo {
     const W = Math.round(cv.clientWidth * dpr), H = Math.round(cv.clientHeight * dpr);
     if (!W || !H) return;
     if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+    const glyph = this.look === 'glyph';                    // 字符画: draw small off screen, then as characters
+    if (glyph) {
+      if (!this.off) { this.off = document.createElement('canvas'); this.offCtx = this.off.getContext('2d', {willReadFrequently: true}); }
+      const ow = Math.round(cv.clientWidth * 1.5), oh = Math.round(cv.clientHeight * 1.5);
+      if (this.off.width !== ow || this.off.height !== oh) { this.off.width = ow; this.off.height = oh; }
+    }
+    const DW = glyph ? this.off.width : W, DH = glyph ? this.off.height : H;
     const t = (now - this.t0) / 1000, dt = this.last === null ? 0 : Math.min(.2, Math.max(0, t - this.last)); this.last = t;
     const want = this.w[this.state] === undefined ? 'idle' : this.state;
     if (want !== this.prevWant) { this.sv += want === 'idle' ? -1.2 : 2.4; this.prevWant = want; }
@@ -62,9 +121,9 @@ class Holo {
     const speed = wi * 1 + wl * 1.6 + wt * 3.2 + ws * 1.4, breathe = .5 + .5 * Math.sin(t * 1.3);
     const energy = wi * (.55 + .12 * breathe) + wl * .85 + wt * (.8 + .15 * Math.sin(t * 6)) + ws * .75 + .6 * level;
     this.spin += speed * dt; const spin = this.spin;
-    const g = this.ctx, k = Math.min(W, H) / 236, cx = W / 2, cy = H / 2;
+    const g = glyph ? this.offCtx : this.ctx, k = Math.min(DW, DH) / 236, cx = DW / 2, cy = DH / 2;
     const rgba = (c, a) => `rgba(${c[0]},${c[1]},${c[2]},${Math.max(0, Math.min(1, a)).toFixed(3)})`;
-    g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, W, H);
+    g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, DW, DH);
     g.globalCompositeOperation = 'lighter'; g.lineCap = 'round';
     g.setTransform(k * pop, 0, 0, k * pop, cx, cy);             // logical units from here on, centre at 0,0
     // core glow and hot centre
@@ -160,6 +219,7 @@ class Holo {
       g.fillStyle = rgba(this.accent, (.45 + .4 * energy) * tw * .8); g.beginPath(); g.arc(x, y, 1.2, 0, 7); g.fill();
     }
     g.globalCompositeOperation = 'source-over';
+    if (glyph) this._toGlyphs(W, H);
   }
 }
 window.Holo = Holo;

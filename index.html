@@ -165,6 +165,7 @@ body.ov #dl{display:none!important}
 <label for="a">关于你</label><input id="a" autocomplete="off">
 <label for="city">所在城市</label><input id="city" autocomplete="off">
 <label for="th">光环颜色</label><select id="th"><option value="#46d9ff">星蓝</option><option value="#b48cff">星紫</option><option value="#ffd166">琥珀</option><option value="#5dffb0">极光绿</option><option value="#ff7a8a">绯红</option></select>
+<label for="lk">光环样式</label><select id="lk"><option value="字符画">字符画：全部由字符拼成</option><option value="线条">线条</option></select>
 </section>
 <section class="grp"><h4>连接</h4>
 <label id="acl">Vega 账号</label><small id="acs"></small><div class="row" style="margin-top:8px" id="acr"><button class="b" id="acb">登录 Vega 账号</button></div><div id="pcs"></div>
@@ -342,7 +343,7 @@ let quietSince=0;const QUIET_MS=45000,CALL_QUIET_MS=30000;
 // hangs up, says “挂了 / 没事了”, or is quiet for half a minute.
 function inCall(){return callState==='talk'}
 function callShow(){const c=$('#call');c.classList.add('on');
-  if(!callHolo&&window.Holo)callHolo=new Holo($('#callholo'));if(callHolo){callHolo.setColor(cfg.theme||'#46d9ff');callHolo.start()}}
+  if(!callHolo&&window.Holo)callHolo=new Holo($('#callholo'));if(callHolo){callHolo.setColor(cfg.theme||'#46d9ff');callHolo.setLook(cfg.look||'字符画');callHolo.start()}}
 function callHide(){$('#call').classList.remove('on','talk');callState='';clearInterval(callTick);if(callHolo)callHolo.stop()}
 function callRing(reason){if(inCall())return;callReason=(reason||'').trim()||'有事找你';callState='ring';
   $('#cwhy').textContent=callReason;$('#ctm').textContent='来电';$('#ccap').textContent='';$('#cnol').textContent='挂断';callShow();
@@ -680,7 +681,7 @@ function lowBattery(){const p=N&&N.batteryLow?N.batteryLow():'';if(!p)return fal
   if(OV){$('#capv').textContent=`电量 ${p}%，Vega 先暂停了`;ovClose(2600)}return true}
 function grpFix(){document.querySelectorAll('#sheet .grp').forEach(g=>{g.style.display='';const on=[...g.querySelectorAll('label,button,input,select')].some(e=>e.offsetParent!==null);g.style.display=on?'':'none'})}
 function openSet(){fdLine();batLine();lists();$('#testr').textContent='';$('#hl').value=N?N.getSecret('home'):(WEB?S.get('homeLink',''):'');$('#hl').style.display=$('#hll').style.display=(N&&$('#hl').value)||WEB?'':'none';
-  if(N&&N.linkStatus){linkPoll();if(link.state!=='running')linkWatch(1500)}$('#k').value=cfg.key;$('#t').value=cfg.title;$('#a').value=cfg.about;$('#mo').value=cfg.model;$('#city').value=cfg.city;$('#th').value=cfg.theme||'#46d9ff';$('#bg').value=cfg.barge===false?'0':'1';$('#br').value=cfg.brain||'auto';$('#sen').value=cfg.sens||'mid';$('#vo').value=cfg.voice||'vega';voiceLine();
+  if(N&&N.linkStatus){linkPoll();if(link.state!=='running')linkWatch(1500)}$('#k').value=cfg.key;$('#t').value=cfg.title;$('#a').value=cfg.about;$('#mo').value=cfg.model;$('#city').value=cfg.city;$('#th').value=cfg.theme||'#46d9ff';$('#lk').value=cfg.look||'字符画';$('#bg').value=cfg.barge===false?'0':'1';$('#br').value=cfg.brain||'auto';$('#sen').value=cfg.sens||'mid';$('#vo').value=cfg.voice||'vega';voiceLine();
   ['#wkl','#wkr','#wks','#senl','#sen'].forEach(q=>$(q).style.display=N&&N.wakeSupported&&N.wakeSupported()?'':'none');
   if(N&&N.wakeSupported&&N.wakeSupported())wakeState(N.wakeStatus());
   fbInit();
@@ -700,7 +701,7 @@ $('#fb').onchange=()=>{if(!N||!N.setBubble)return;const r=N.setBubble($('#fb').v
 $('#wk').onclick=()=>{if(!N)return;const on=N.wakeStatus()==='on';wakeState(N.setWake(!on,$('#sen').value))};
 $('#br').onchange=()=>{if(N&&$('#br').value!=='cloud')N.localPrepare()};
 $('#gear').onclick=openSet;$('#set').onclick=e=>{if(e.target===$('#set'))closeSet()};
-$('#ok').onclick=()=>{cfg={key:$('#k').value.trim(),title:$('#t').value.trim()||'先生',about:$('#a').value.trim(),model:$('#mo').value,city:$('#city').value.trim()||'Adelaide',theme:$('#th').value,brain:$('#br').value,sens:$('#sen').value,voice:$('#vo').value,barge:$('#bg').value!=='0'};applyTheme();
+$('#ok').onclick=()=>{cfg={key:$('#k').value.trim(),title:$('#t').value.trim()||'先生',about:$('#a').value.trim(),model:$('#mo').value,city:$('#city').value.trim()||'Adelaide',theme:$('#th').value,look:$('#lk').value,brain:$('#br').value,sens:$('#sen').value,voice:$('#vo').value,barge:$('#bg').value!=='0'};applyTheme();
   if(N&&N.setBarge)N.setBarge(cfg.barge);
   if(N&&N.setVoice)N.setVoice(cfg.voice);
   if(N&&N.setBatteryLimit)N.setBatteryLimit(parseInt($('#bat').value)||0);
@@ -712,7 +713,7 @@ $('#ok').onclick=()=>{cfg={key:$('#k').value.trim(),title:$('#t').value.trim()||
 $('#wipe').onclick=()=>{hist=[];S.set('hist',hist);log.innerHTML='';closeSet();chatMode();add('n','对话已清空（记忆和提醒还在）。');setTimeout(()=>{log.innerHTML='';chatMode()},2500)};
 if(N){$('#conv').hidden=false;const showConv=()=>{$('#conv').classList.toggle('off',!conv);$('#conv').textContent=conv?'连续中':'连续'};showConv();
   $('#conv').onclick=()=>{conv=!conv;S.set('conv',conv);showConv();add('n',conv?'连续对话开：Vega 说完会自动接着听，你不说话它就停。':'连续对话关。')}}
-function applyTheme(){document.documentElement.style.setProperty('--c',cfg.theme||'#46d9ff');if(holo)holo.setColor(cfg.theme||'#46d9ff');if(N&&N.bubbleColor)N.bubbleColor(cfg.theme||'#46d9ff')}applyTheme();
+function applyTheme(){document.documentElement.style.setProperty('--c',cfg.theme||'#46d9ff');if(holo){holo.setColor(cfg.theme||'#46d9ff');holo.setLook(cfg.look||'字符画')}if(callHolo)callHolo.setLook(cfg.look||'字符画');if(N&&N.bubbleColor)N.bubbleColor(cfg.theme||'#46d9ff')}applyTheme();
 const CHIPS=N?['今天天气怎么样','帮我定个明早七点的闹钟','看看我复制的内容','最近有什么大事','家里电脑现在在干嘛']:['今天天气怎么样','最近有什么大事','半小时后提醒我喝水','家里电脑现在在干嘛'];
 $('#chips').innerHTML=CHIPS.map(()=>'<button class="chip"></button>').join('');[...$('#chips').children].forEach((b,i)=>{b.textContent=CHIPS[i];b.onclick=()=>{fromEl=b;ask(CHIPS[i])}});
 function showMute(){$('#mute').textContent=muted?'静音':'有声';$('#mute').classList.toggle('off',muted)}
